@@ -1,0 +1,82 @@
+{
+  "_about": "A-01 R6 시험 데이터 v0.1 — 전부 가명 · 가짜 값 (업체 · 주소 · 전화 · 메일 · 금액 · 번호). 기대 금액 = 쉼표 글자 (8자리 숫자 검사 걸림 막기). ✦ Powered by LEENAI Automation System",
+  "buyer": {
+    "name": "テスト買主株式会社",
+    "zip": "XXX-XXXX",
+    "address": "テスト県テスト市テスト町1-2-3 テストビル5階",
+    "tel": "XX-XXXX-XXXX",
+    "fax": "XX-XXXX-XXXY",
+    "rep": "代表取締役　テスト太郎",
+    "photoMail": "photo@example.invalid"
+  },
+  "cases": [
+    {
+      "id": "c1_kosi_advance",
+      "title": "① 古紙 · 前金 있음 · 品目 率 다름 (90% / 50%) → 계약 2장",
+      "split": { "90": "LR-TEST-2611A1", "50": "LR-TEST-2611A2" },
+      "input": {
+        "kind": "kosi",
+        "contractDate": "2026-11-02",
+        "deadline": "2026-11-30",
+        "seller": { "name": "テスト商事株式会社(関西)", "address": "テスト県テスト市中央1-1-1", "tel": "XX-XXXX-0001", "fax": "XX-XXXX-0002" },
+        "paymentTerms": { "90": "90%前金、10%翌月15日払い", "50": "90%前金、10%翌月15日払い" },
+        "_note_paymentTerms": "50% 쪽은 일부러 90% 문구 (9월 · 11월 실제로 있었던 실수 꼴) → PAY_PCT_MISMATCH 1건",
+        "advance": { "date": "2026-11-11" },
+        "items": [
+          { "code": "SHREDDER", "nameJa": "シュレッダー", "qtyKg": 250000, "count": 10, "price": 33.3, "port": "大阪", "advanceRate": 90 },
+          { "code": "JOMG", "nameJa": "雑誌", "qtyKg": 175000, "count": 7, "price": 24.7, "port": "大阪", "advanceRate": 90 },
+          { "code": "JSOP", "nameJa": "上白", "qtyKg": 100000, "count": 4, "price": 29.9, "port": "大阪", "advanceRate": 50 }
+        ],
+        "to": ["to1@example.invalid"],
+        "cc": ["cc1@example.invalid"]
+      },
+      "expect": [
+        { "contractNo": "LR-TEST-2611A1", "totalQty": "425,000", "totalCount": 17, "subtotal": "12,647,500", "tax": "1,264,750", "total": "13,912,250", "advancePct": 90, "advanceAmount": "12,521,025", "warn": [] },
+        { "contractNo": "LR-TEST-2611A2", "totalQty": "100,000", "totalCount": 4, "subtotal": "2,990,000", "tax": "299,000", "total": "3,289,000", "advancePct": 50, "advanceAmount": "1,644,500", "warn": ["PAY_PCT_MISMATCH"] }
+      ]
+    },
+    {
+      "id": "c2_kosi_noadvance",
+      "title": "② 古紙 · 前金 없음 · 品目 3행 · 港 다름 (10kg 버림 1행)",
+      "input": {
+        "kind": "kosi",
+        "contractNo": "LR-TEST-2611B1",
+        "contractDate": "2026-11-05",
+        "reviseDate": "2026-11-20",
+        "deadline": "2026-12-25",
+        "seller": { "name": "テスト紙業株式会社", "address": "テスト県サンプル市北1-2", "tel": "XX-XXXX-0003", "fax": "XX-XXXX-0004" },
+        "paymentTerm": "月末締め翌月末払い",
+        "items": [
+          { "code": "JOCC", "nameJa": "段ボール", "qtyKg": 125005, "count": 5, "price": 21.3, "port": "東京" },
+          { "code": "ONP", "nameJa": "新聞", "qtyKg": 50000, "count": 2, "price": 18.75, "port": "横浜" },
+          { "code": "MIX", "nameJa": "雑がみ", "qtyKg": 75010, "count": 3, "price": 12.15, "port": "名古屋" }
+        ],
+        "to": ["to2@example.invalid"],
+        "cc": []
+      },
+      "expect": [
+        { "contractNo": "LR-TEST-2611B1", "totalQty": "250,010", "totalCount": 10, "subtotal": "4,511,371", "tax": "451,137", "total": "4,962,508", "advancePct": null, "advanceAmount": null, "ports": ["東京", "横浜", "名古屋"], "warn": [], "notes": ["QTY_ROUNDED"] }
+      ]
+    },
+    {
+      "id": "c3_furugi",
+      "title": "③ 古着",
+      "input": {
+        "kind": "furugi",
+        "contractNo": "UC-TEST-2611C1",
+        "contractDate": "2026-11-10",
+        "deadline": "2026-12-15",
+        "seller": { "name": "テスト繊維株式会社", "address": "テスト県サンプル市南3-4", "tel": "XX-XXXX-0005", "fax": "" },
+        "paymentTerm": "月末締め翌月末払い",
+        "items": [
+          { "code": "USED CLOTHING", "nameJa": "古着", "qtyKg": 40000, "count": 2, "price": 15, "port": "東京" }
+        ],
+        "to": ["to3@example.invalid"],
+        "cc": []
+      },
+      "expect": [
+        { "contractNo": "UC-TEST-2611C1", "totalQty": "40,000", "totalCount": 2, "subtotal": "600,000", "tax": "60,000", "total": "660,000", "advancePct": null, "advanceAmount": null, "warn": [] }
+      ]
+    }
+  ]
+}

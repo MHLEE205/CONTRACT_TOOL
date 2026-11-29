@@ -1,0 +1,119 @@
+/* ✦ Powered by LEENAI Automation System
+ * CONTRACT_TOOL v3 — test/doc.test.js v0.1 (A-01 R6) — lib/doc.js 시험 (의존 없음)
+ * 브라우저: doc_test.html 이 runDocTests(LEENAI_DOC, fixtures) 를 부름 (node 가 이 PC 에 없어 Playwright 로 돌림)
+ * node:    node doc.test.js  (fixtures/contracts_r6.json 을 읽음 · node 있을 때)
+ */
+(function (root) {
+  'use strict';
+
+  function runDocTests(D, fx) {
+    var results = [];
+    function t(name, fn) {
+      try { fn(); results.push({ name: name, ok: true }); }
+      catch (e) { results.push({ name: name, ok: false, err: String(e && (e.message || e.msg) || e) }); }
+    }
+    function eq(a, b, what) {
+      if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error(what + ': ' + JSON.stringify(a) + ' ≠ ' + JSON.stringify(b));
+    }
+    function n(v) { return v == null ? null : Number(String(v).replace(/,/g, '')); }   // 기대값 '12,647,500' → 숫자
+    function codes(ws) { return ws.map(function (w) { return w.code; }); }
+
+    // 케이스 → 계약 입력 목록 (① 은 率 별로 나눔)
+    function inputsOf(c) {
+      var inp = JSON.parse(JSON.stringify(c.input));
+      inp.buyer = fx.buyer;
+      return c.split ? D.splitByAdvance(inp, c.split) : [inp];
+    }
+
+    fx.cases.forEach(function (c) {
+      var inputs;
+      t(c.id + ' 계약 수', function () { inputs = inputsOf(c); eq(inputs.length, c.expect.length, '계약 수'); });
+      (inputs || []).forEach(function (inp, i) {
+        var ex = c.expect[i], m = D.buildContractModel(inp), w = D.checkContractModel(m);
+        var p = c.id + '#' + (i + 1) + ' ';
+        t(p + '契約番号', function () { eq(m.contractNo, ex.contractNo, '契約番号'); });
+        t(p + '数量 합계 = 실제 합', function () { eq([m.totalQty, m.totalCount], [n(ex.totalQty), ex.totalCount], '数量 · 本数'); });
+        t(p + '税抜 · 税 · 税込', function () { eq([m.subtotal, m.tax, m.total], [n(ex.subtotal), n(ex.tax), n(ex.total)], '金額'); });
+        t(p + '税 = floor(税抜 × 0.10)', function () { eq(m.tax, Math.floor(m.subtotal * 0.1 + 1e-9), '税'); });
+        t(p + '前金', function () {
+          eq(m.advance ? m.advance.pct : null, ex.advancePct, '前金率');
+          eq(m.advance ? m.advance.amount : null, n(ex.advanceAmount), '前金額');
+          if (m.advance) eq(m.advance.amount, Math.floor(m.total * m.advance.pct / 100), '前金額 = floor(税込×率)');
+        });
+        t(p + '점검 경고', function () { eq(codes(w), ex.warn, '경고'); });
+        if (ex.notes) t(p + '알림 (10kg 버림)', function () { eq(m.notes.map(function (n) { return n.code; }), ex.notes, '알림'); });
+        if (ex.ports) t(p + '港 = 행마다', function () {
+          eq(m.items.map(function (d) { return d.port; }), ex.ports, '港');
+          m.items.forEach(function (d) { if (d.condition.indexOf(d.port) !== 0) throw new Error(d.no + '行 条件 ' + d.condition); });
+        });
+        t(p + 'HTML 글자', function () {
+          var h = D.renderHtml(m);
+          [m.contractNo, m.total.toLocaleString('ja-JP'), D.POWERED].forEach(function (s) {
+            if (h.indexOf(s) < 0) throw new Error('HTML 에 없음: ' + s);
+          });
+          if (m.advance && h.indexOf(m.advance.amount.toLocaleString('ja-JP')) < 0) throw new Error('HTML 前金額 없음');
+          if (m.kind === 'kosi' && h.indexOf('７．重量は10kg単位（10kg未満切り捨て）') < 0) throw new Error('古紙 備考７ 없음');
+          if (m.kind === 'furugi' && h.indexOf('４．重量は10kg単位（10kg未満切り捨て）') < 0) throw new Error('古着 備考４ 없음');
+        });
+      });
+    });
+
+    // 경계 시험
+    t('빈 입력 → MODEL_INVALID · NO_ITEMS · ZERO_TOTAL · NO_TO', function () {
+      var w = codes(D.checkContractModel(D.buildContractModel({})));
+      ['MODEL_INVALID', 'NO_ITEMS', 'ZERO_TOTAL', 'NO_TO'].forEach(function (k) { if (w.indexOf(k) < 0) throw new Error(k + ' 없음: ' + w); });
+    });
+    t('前金 없는데 문구에 前金 % → PAY_PCT_MISMATCH', function () {
+      var inp = JSON.parse(JSON.stringify(fx.cases[1].input)); inp.buyer = fx.buyer; inp.paymentTerm = '50%前金、50%翌月末払い';
+      eq(codes(D.checkContractModel(D.buildContractModel(inp))), ['PAY_PCT_MISMATCH'], '경고');
+    });
+    t('前金 있는데 문구에 % 없음 → PAY_PCT_UNKNOWN', function () {
+      var inp = JSON.parse(JSON.stringify(fx.cases[1].input)); inp.buyer = fx.buyer; inp.advance = { rate: 0.9, date: '2026-11-11' };
+      eq(codes(D.checkContractModel(D.buildContractModel(inp))), ['PAY_PCT_UNKNOWN'], '경고');
+    });
+    t('率 0.9 = 90', function () {
+      var inp = JSON.parse(JSON.stringify(fx.cases[1].input)); inp.buyer = fx.buyer; inp.advance = { rate: 0.9, date: '2026-11-11' };
+      eq(D.buildContractModel(inp).advance.pct, 90, '率');
+    });
+    t('支払条件 % 뽑기', function () {
+      eq([D._payPct('90%前金、10%翌月15日払い'), D._payPct('前金50％、残金翌月末'), D._payPct('月末締め翌月末払い')], [90, 50, null], 'payPct');
+    });
+    t('단가 소수 금액 = floor (부동소수 오차 0)', function () {
+      eq([D._lineAmount(100000, 0.1 + 0.2), D._lineAmount(75010, 12.15), D._lineAmount(3, 33.3)], [30000, 911371, 99], 'lineAmount');
+    });
+    t('splitByAdvance 번호 없음 → NO_CONTRACT_NO', function () {
+      var ok = false;
+      try { D.splitByAdvance(fx.cases[0].input, { '90': 'X' }); } catch (e) { ok = e.code === 'NO_CONTRACT_NO'; }
+      if (!ok) throw new Error('오류가 안 남');
+    });
+    t('수신자 To 없음 → NO_TO', function () {
+      var inp = JSON.parse(JSON.stringify(fx.cases[2].input)); inp.buyer = fx.buyer; inp.to = [];
+      eq(codes(D.checkContractModel(D.buildContractModel(inp))), ['NO_TO'], '경고');
+    });
+    t('HTML 이스케이프', function () {
+      var inp = JSON.parse(JSON.stringify(fx.cases[2].input)); inp.buyer = fx.buyer; inp.seller.name = '<b>x</b>';
+      if (D.renderHtml(D.buildContractModel(inp)).indexOf('<b>x</b>') >= 0) throw new Error('이스케이프 안 됨');
+    });
+    t('이미지 없음 → ASSET_MISSING', function () {
+      var ok = false;
+      try { D.renderDocx(D.buildContractModel(fx.cases[2].input), {}, { Document: function () {} }); } catch (e) { ok = e.code === 'ASSET_MISSING'; }
+      if (!ok) throw new Error('오류가 안 남');
+    });
+    return results;
+  }
+
+  if (root) root.runDocTests = runDocTests;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = runDocTests;
+    if (typeof require !== 'undefined' && require.main === module) {
+      var path = require('path');
+      var D = require(path.join(__dirname, '..', 'lib', 'doc.js'));
+      var fx = require(path.join(__dirname, 'fixtures', 'contracts_r6.json'));
+      var r = runDocTests(D, fx), bad = r.filter(function (x) { return !x.ok; });
+      r.forEach(function (x) { console.log((x.ok ? 'ok  ' : 'NG  ') + x.name + (x.err ? ' — ' + x.err : '')); });
+      console.log(r.length - bad.length + '/' + r.length + ' 통과');
+      process.exit(bad.length ? 1 : 0);
+    }
+  }
+})(typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : this));
+// ✦ Powered by LEENAI Automation System
