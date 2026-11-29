@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- CONTRACT_TOOL v2.0.1 · 2026-11-29 · ✦ Powered by LEENAI Automation System -->
+<!-- CONTRACT_TOOL v2.0.2 · 2026-11-29 · ✦ Powered by LEENAI Automation System -->
 <html lang="ja" data-theme="dark">
 <head>
 <meta charset="UTF-8">
@@ -319,7 +319,7 @@ async function startTool() {
 LEENAI.init({
   sys:     'A-01',
   name:    '契約入力アシスタント',
-  version: '2.0.1',
+  version: '2.0.2',
   date:    '2026-11-29',
   desc:    'Dataverse連携で購買契約書を自動作成します',
   onReady: startTool,
@@ -557,15 +557,15 @@ function renderStep2_ReviseNo() {
     <div class="step-question">変更する契約番号を入力してください</div>
     <div class="step-hint">Dataverseから内容を自動読み込みします。</div>
     <input class="text-input" id="reviseNoInp" placeholder="例: LR-2604KN4" value="${S.reviseNo}"
-      oninput="S.reviseNo=this.value.toUpperCase()" style="font-weight:700;font-size:16px;letter-spacing:1px;">
+      oninput="S.reviseNo=this.value.toUpperCase();setBtnDisabled('reviseLoadBtn',!S.reviseNo)" style="font-weight:700;font-size:16px;letter-spacing:1px;">
     <div class="chip-label" style="margin-top:8px;">最近の契約</div>
     <div class="recent-chips">
-      ${recent.map(r => `<div class="chip" onclick="S.reviseNo='${r}';document.getElementById('reviseNoInp').value='${r}';">${r}</div>`).join('')}
+      ${recent.map(r => `<div class="chip" onclick="S.reviseNo='${r}';document.getElementById('reviseNoInp').value='${r}';setBtnDisabled('reviseLoadBtn',false);">${r}</div>`).join('')}
     </div>
     ${S.reviseNo ? `<div class="info-box">📂「${S.reviseNo}」の内容を読み込みます</div>` : ''}
     <div class="nav-row">
       <button class="btn-back" onclick="prevStep()">← 戻る</button>
-      <button class="btn-next" onclick="loadRevise()" ${!S.reviseNo?'disabled':''}>読み込む →</button>
+      <button class="btn-next" id="reviseLoadBtn" onclick="loadRevise()" ${!S.reviseNo?'disabled':''}>読み込む →</button>
     </div>
   </div>`;
 }
@@ -867,16 +867,16 @@ function renderStep9_Qty() {
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:10px;">
       <div>
         <div class="form-label" style="margin-bottom:6px;">本数</div>
-        <div class="num-input-row"><input type="number" class="num-input" value="${S.currentDetail.count||''}" oninput="S.currentDetail.count=parseInt(this.value)||0;S.currentDetail.qty=S.currentDetail.count*${AVG_KG_PER_CONTAINER};safeSet('qtyInp',S.currentDetail.qty)"><span class="num-unit">本</span></div>
+        <div class="num-input-row"><input type="number" class="num-input" value="${S.currentDetail.count||''}" oninput="S.currentDetail.count=parseInt(this.value)||0;S.currentDetail.qty=S.currentDetail.count*${AVG_KG_PER_CONTAINER};safeSet('qtyInp',S.currentDetail.qty);setBtnDisabled('qtyNextBtn',!S.currentDetail.qty||!S.currentDetail.count)"><span class="num-unit">本</span></div>
         <div class="quick-nums">${[1,2,3,5,8,10,15,20].map(n => `<div class="quick-num" onclick="S.currentDetail.count=${n};S.currentDetail.qty=${n}*${AVG_KG_PER_CONTAINER};renderStep()">${n}</div>`).join('')}</div>
       </div>
       <div>
         <div class="form-label" style="margin-bottom:6px;">数量 (KG)</div>
-        <div class="num-input-row"><input type="number" class="num-input" id="qtyInp" value="${S.currentDetail.qty||''}" oninput="S.currentDetail.qty=parseInt(this.value)||0"><span class="num-unit">KG</span></div>
+        <div class="num-input-row"><input type="number" class="num-input" id="qtyInp" value="${S.currentDetail.qty||''}" oninput="S.currentDetail.qty=parseInt(this.value)||0;setBtnDisabled('qtyNextBtn',!S.currentDetail.qty||!S.currentDetail.count)"><span class="num-unit">KG</span></div>
       </div>
     </div>
     ${S.currentDetail.count && S.currentDetail.qty ? `<div style="font-size:13px;color:var(--accent2);font-weight:700;">→ 1本平均: ${Math.round(S.currentDetail.qty/S.currentDetail.count/100)/10} MT</div>` : ''}
-    <div class="nav-row"><button class="btn-back" onclick="prevStep()">← 戻る</button><button class="btn-next" onclick="nextStep()" ${!S.currentDetail.qty||!S.currentDetail.count?'disabled':''}>次へ →</button></div>
+    <div class="nav-row"><button class="btn-back" onclick="prevStep()">← 戻る</button><button class="btn-next" id="qtyNextBtn" onclick="nextStep()" ${!S.currentDetail.qty||!S.currentDetail.count?'disabled':''}>次へ →</button></div>
   </div>`;
 }
 
@@ -894,10 +894,10 @@ function renderStep10_Price() {
       <div class="suggest-btn-main">💴 ¥${sug} / KG</div>
       <div class="suggest-btn-sub">${S.currentDetail.item?.code}の直近単価 ${hist.length ? '· 推移: ' + hist.map(p => '¥'+p).join(' → ') : ''}</div>
     </div>` : ''}
-    <div class="num-input-row"><input type="number" class="num-input" value="${S.currentDetail.price||''}" step="0.1" oninput="S.currentDetail.price=parseFloat(this.value)||0;calcAmt()"><span class="num-unit">¥ / KG</span></div>
+    <div class="num-input-row"><input type="number" class="num-input" value="${S.currentDetail.price||''}" step="0.1" oninput="S.currentDetail.price=parseFloat(this.value)||0;calcAmt();setBtnDisabled('priceNextBtn',!S.currentDetail.price)"><span class="num-unit">¥ / KG</span></div>
     ${isWarn ? `<div class="warn-box">⚠️ 直近単価(¥${sug})より ${Math.abs(((S.currentDetail.price-sug)/sug*100)).toFixed(0)}% ${S.currentDetail.price>sug?'高い':'低い'}単価です。確認しましたか？</div>` : ''}
     ${S.currentDetail.price && S.currentDetail.qty ? `<div style="background:var(--surface2);border-radius:8px;padding:10px 14px;"><div style="font-size:12px;color:var(--text2);">金額 (税抜)</div><div style="font-size:18px;font-weight:700;color:var(--accent2);" id="amtPrev">¥${Math.floor(S.currentDetail.qty*S.currentDetail.price).toLocaleString()}</div></div>` : ''}
-    <div class="nav-row"><button class="btn-back" onclick="prevStep()">← 戻る</button><button class="btn-next" onclick="nextStep()" ${!S.currentDetail.price?'disabled':''}>次へ →</button></div>
+    <div class="nav-row"><button class="btn-back" onclick="prevStep()">← 戻る</button><button class="btn-next" id="priceNextBtn" onclick="nextStep()" ${!S.currentDetail.price?'disabled':''}>次へ →</button></div>
   </div>`;
 }
 
@@ -1113,7 +1113,7 @@ function downloadJson(data, filename) {
 // Excel 契約書生成 (xlsx-js-style) — 업무 로직 불변
 // ══════════════════════════════════════════════════════
 function doGenerateExcel() {
-  const XLS = window.XLSXStyle;
+  const XLS = window.XLSXStyle || window.XLSX;   // v2.0.2: xlsx-js-style 1.2.0 bundle = window.XLSX (スタイル対応版)
   if (!XLS) { alert('Excel生成ライブラリが読み込まれていません。\nページを再読み込みしてください。'); return; }
   if (!S.packer) { alert('購買元が選択されていません。'); return; }
   showLoading('Excel 契約書を生成中...');
@@ -1290,6 +1290,8 @@ function resetWizard() {
 function nextStep() { S.step++; renderStep(); window.scrollTo(0,0); }
 function prevStep() { if(S.step>0){S.step--;renderStep();window.scrollTo(0,0);} }
 function safeSet(id, val) { const el=document.getElementById(id); if(el) el.value=val; }
+// v2.0.2: 入力のあと「次へ」「読み込む」ボタンだけ有効/無効を更新 (画面は描き直さない)
+function setBtnDisabled(id, off) { const el=document.getElementById(id); if(el) el.disabled=!!off; }
 
 // ══════════════════════════════════════════════════════
 // Tabs
