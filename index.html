@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- CONTRACT_TOOL v2.0.2 · 2026-11-29 · ✦ Powered by LEENAI Automation System -->
+<!-- CONTRACT_TOOL v2.0.3 · 2026-11-29 · ✦ Powered by LEENAI Automation System -->
 <html lang="ja" data-theme="dark">
 <head>
 <meta charset="UTF-8">
@@ -319,7 +319,7 @@ async function startTool() {
 LEENAI.init({
   sys:     'A-01',
   name:    '契約入力アシスタント',
-  version: '2.0.2',
+  version: '2.0.3',
   date:    '2026-11-29',
   desc:    'Dataverse連携で購買契約書を自動作成します',
   onReady: startTool,
@@ -896,15 +896,19 @@ function renderStep10_Price() {
     </div>` : ''}
     <div class="num-input-row"><input type="number" class="num-input" value="${S.currentDetail.price||''}" step="0.1" oninput="S.currentDetail.price=parseFloat(this.value)||0;calcAmt();setBtnDisabled('priceNextBtn',!S.currentDetail.price)"><span class="num-unit">¥ / KG</span></div>
     ${isWarn ? `<div class="warn-box">⚠️ 直近単価(¥${sug})より ${Math.abs(((S.currentDetail.price-sug)/sug*100)).toFixed(0)}% ${S.currentDetail.price>sug?'高い':'低い'}単価です。確認しましたか？</div>` : ''}
-    ${S.currentDetail.price && S.currentDetail.qty ? `<div style="background:var(--surface2);border-radius:8px;padding:10px 14px;"><div style="font-size:12px;color:var(--text2);">金額 (税抜)</div><div style="font-size:18px;font-weight:700;color:var(--accent2);" id="amtPrev">¥${Math.floor(S.currentDetail.qty*S.currentDetail.price).toLocaleString()}</div></div>` : ''}
+    <div id="amtBox" style="background:var(--surface2);border-radius:8px;padding:10px 14px;${S.currentDetail.price && S.currentDetail.qty ? '' : 'display:none;'}"><div style="font-size:12px;color:var(--text2);">金額 (税抜)</div><div style="font-size:18px;font-weight:700;color:var(--accent2);" id="amtPrev">${S.currentDetail.price && S.currentDetail.qty ? '¥'+Math.floor(S.currentDetail.qty*S.currentDetail.price).toLocaleString() : ''}</div></div>
     <div class="nav-row"><button class="btn-back" onclick="prevStep()">← 戻る</button><button class="btn-next" id="priceNextBtn" onclick="nextStep()" ${!S.currentDetail.price?'disabled':''}>次へ →</button></div>
   </div>`;
 }
 
+// v2.0.3: 金額 (税抜) 欄は常に描いておき、値があれば表示・なければ非表示 (計算式は同じ)
 function calcAmt() {
+  const box = document.getElementById('amtBox');
   const el = document.getElementById('amtPrev');
-  if (el && S.currentDetail.qty && S.currentDetail.price)
-    el.textContent = '¥' + Math.floor(S.currentDetail.qty*S.currentDetail.price).toLocaleString();
+  if (!box || !el) return;
+  const ok = S.currentDetail.qty && S.currentDetail.price;
+  el.textContent = ok ? '¥' + Math.floor(S.currentDetail.qty*S.currentDetail.price).toLocaleString() : '';
+  box.style.display = ok ? '' : 'none';
 }
 
 function renderStep11_Condition() {

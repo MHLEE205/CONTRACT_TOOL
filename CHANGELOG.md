@@ -3,6 +3,11 @@
 > 위가 새 판. 판 번호는 화면 (`LEENAI.init` version) · 이 파일 · `index.html` 머리 주석 세 곳이 같다.
 > `v3/` 줄 (`## v3/ …`) 은 `v3/index.html` 의 판 (개발판 · 따로 셈). 직원 화면 판은 `## v숫자` 줄.
 
+## v2.0.3 — 2026-11-29
+
+- 직원 화면 `index.html` 単価 단계 — 金額 (税抜) 미리보기 상자를 늘 그려 두고 (값 없으면 숨김) `calcAmt()` 가 값을 넣고 보이게/숨기게 함 → 単価 를 처음 넣을 때도 바로 보임 (전에는 다시 그리기 전까지 안 나옴) · 계산식 `Math.floor(数量×単価)` · 상자 모양 · 위치 그대로 (업무 논리 · 화면 배치 변경 0)
+- 판 번호 표기 세 곳 2.0.3 (화면 · CHANGELOG · `index.html` 머리 주석) · `v3/` 변경 0
+
 ## v3/ 3.0.0-rc.2 — 2026-11-29
 
 - `v3/index.html` — 送付記録リスト `A01_契約書送付` (leenearsite1) 연결: `sendList.siteId` 에 사이트 ID (형님 setup 2026-11-29 · 로그인해야 쓰는 값 · 비밀값 아님) → 承認 · PDF 保存 · 送付 · まとめて 버튼이 리스트 조건으로 켜짐 · 첫 로그인 때 권한 동의 (Sites.ReadWrite.All · Files.ReadWrite · Mail.ReadWrite · Mail.Send)
