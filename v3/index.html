@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- CONTRACT_TOOL v3/ · 3.0.0-rc.1 · 2026-11-29 · ④ 契約書・送付 ① 一覧 (まとめて承認 · PDF 作成 · 手動送付) · ② 確認・承認 · ③ メール確認・送付 (リリース候補 · 社員メニュー未接続) · ✦ Powered by LEENAI Automation System -->
+<!-- CONTRACT_TOOL v3/ · 3.0.0-rc.2 · 2026-11-29 · ④ 契約書・送付 ① 一覧 (まとめて承認 · PDF 作成 · 手動送付) · ② 確認・承認 · ③ メール確認・送付 (リリース候補 · 社員メニュー未接続) · ✦ Powered by LEENAI Automation System -->
 <html lang="ja" data-theme="dark">
 <head>
 <meta charset="UTF-8">
@@ -112,7 +112,7 @@ body{min-height:100vh;font-size:14px;}
   </nav>
 
   <main class="v3-main" id="v3List">
-    <div class="v3-dev">リリース候補 (3.0.0-rc.1) — 社員メニュー未接続 · 行の「確認」で ② 確認・承認 · 「メール確認へ」で ③ · まとめて承認・PDF 作成・手動送付 = 行を選んで下のボタン (送付記録リスト作成後) · 使い方 = 右上</div>
+    <div class="v3-dev">リリース候補 (3.0.0-rc.2) — 社員メニュー未接続 · 行の「確認」で ② 確認・承認 · 「メール確認へ」で ③ · まとめて承認・PDF 作成・手動送付 = 行を選んで下のボタン (送付記録リスト作成後) · 使い方 = 右上</div>
 
     <div class="v3-bar">
       <div class="v3-chips" id="chips"></div>
@@ -243,12 +243,12 @@ body{min-height:100vh;font-size:14px;}
 
 <script>
 // ══════════════════════════════════════════════════════
-// CONTRACT_TOOL v3/ 3.0.0-rc.1 — ④ 契約書・送付 ① 一覧 (まとめて承認 · PDF 作成 · 手動送付) · ② 確認・承認 · ③ メール確認・送付
+// CONTRACT_TOOL v3/ 3.0.0-rc.2 — ④ 契約書・送付 ① 一覧 (まとめて承認 · PDF 作成 · 手動送付) · ② 確認・承認 · ③ メール確認・送付
 // COMPASS = GET のみ · Graph の書き込み = siteId (送付記録リスト) が入るまで 0:
 //   送付記録リストの行 (grSend) · PDF 変換の一時ファイル (自分の OneDrive LEENAI_tmp/) と PDF 保存 (古紙購買契約書/YYYY-MM/ · 上書きなし) (grFile) ·
 //   メール 下書き → 読み直し → 送付 (/me/messages · grMail) — どれも許可した場所以外は拒否
 // ══════════════════════════════════════════════════════
-const V3_VERSION = '3.0.0-rc.1';
+const V3_VERSION = '3.0.0-rc.2';
 const GRAPH = 'https://graph.microsoft.com/v1.0/';
 // SharePoint の場所 (値は場所のみ · 業者データは無し) — driveId 空 = LEENAI_COMMON の既定ドライブ
 const A01_SP = {
@@ -258,7 +258,7 @@ const A01_SP = {
   prepayPath: 'A-01/settings/prepay.json',
   companyPath: 'A-01/settings/company.json',      // 乙 (自社) {name, zip, address, tel, fax, rep, photoMail} — レポ外 (決定 #8)
   imagePath: 'A-01/settings/images/',             // logo.png · sign.png · stamp.png — レポ外
-  sendList: { siteId: '', listName: 'A01_契約書送付' },   // siteId 空 = リスト未作成 → 状態は全て「作成待ち」 · 承認・PDF 保存・送付 OFF
+  sendList: { siteId: 'leenear.sharepoint.com,ff7cae64-25d6-4f95-af11-3403dd7cf44d,769d88b3-09d5-4772-9d0d-b6f34289040a', listName: 'A01_契約書送付' },   // siteId = 送付記録リストのサイト (leenearsite1 · R12) · 空にすると 状態は全て「作成待ち」 · 承認・PDF 保存・送付 OFF
   pdfDir: 'RPA Project/古紙購買契約書/',          // PDF 保存 = {pdfDir}{契約日 YYYY-MM}/{契約番号}.pdf (conflictBehavior fail)
   tmpDir: 'LEENAI_tmp/',                          // PDF 変換の一時 docx = ログインした人の OneDrive (A-02 v2.2 と同じ · 変換後に消す)
 };
@@ -1093,7 +1093,7 @@ async function startV3() {
 LEENAI.init({
   sys:     'A-01',
   name:    '営業支援ツール v3 (リリース候補)',
-  version: '3.0.0-rc.1',
+  version: '3.0.0-rc.2',
   date:    '2026-11-29',
   desc:    '契約書・送付 一覧 (まとめて承認 · 手動送付) · 確認・承認 · メール確認・送付 (リリース候補 · 送付記録リスト作成前は承認・PDF 保存・送付 OFF)',
   // リストができたら: 行・PDF 保存 (Sites.ReadWrite.All) · 一時 docx (Files.ReadWrite) · 下書き → 送付 (Mail.ReadWrite · Mail.Send) — それまでは追加なし

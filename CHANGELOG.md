@@ -3,6 +3,11 @@
 > 위가 새 판. 판 번호는 화면 (`LEENAI.init` version) · 이 파일 · `index.html` 머리 주석 세 곳이 같다.
 > `v3/` 줄 (`## v3/ …`) 은 `v3/index.html` 의 판 (개발판 · 따로 셈). 직원 화면 판은 `## v숫자` 줄.
 
+## v3/ 3.0.0-rc.2 — 2026-11-29
+
+- `v3/index.html` — 送付記録リスト `A01_契約書送付` (leenearsite1) 연결: `sendList.siteId` 에 사이트 ID (형님 setup 2026-11-29 · 로그인해야 쓰는 값 · 비밀값 아님) → 承認 · PDF 保存 · 送付 · まとめて 버튼이 리스트 조건으로 켜짐 · 첫 로그인 때 권한 동의 (Sites.ReadWrite.All · Files.ReadWrite · Mail.ReadWrite · Mail.Send)
+- 판 표기 rc.2 (화면 · 머리 주석 · `使い方.html`) · 업무 논리 · 화면 배치 변경 0 · 직원 화면 v2.0.2 변경 0
+
 ## v2.0.2 — 2026-11-29
 
 - 직원 화면 `index.html` 버그 수정 3건 (R4 에서 찾은 것 · 업무 논리 · 화면 배치 변경 0):
