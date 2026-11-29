@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- CONTRACT_TOOL v3/ · 3.0.0-dev.2 · 2026-11-29 · ④ 契約書・送付 ① 一覧 · ② 確認・承認 (開発版 · 社員メニュー未接続) · ✦ Powered by LEENAI Automation System -->
+<!-- CONTRACT_TOOL v3/ · 3.0.0-dev.3 · 2026-11-29 · ④ 契約書・送付 ① 一覧 · ② 確認・承認 · ③ メール確認・送付 (開発版 · 社員メニュー未接続) · ✦ Powered by LEENAI Automation System -->
 <html lang="ja" data-theme="dark">
 <head>
 <meta charset="UTF-8">
@@ -11,6 +11,7 @@
 <script>if(!window.LEENAI){document.addEventListener('DOMContentLoaded',function(){document.body.innerHTML='<div style="padding:40px;font-family:sans-serif">共通ファイルの読み込みに失敗しました。ページを再読み込みしてください。</div>';});}</script>
 <script src="lib/doc.js"></script>
 <script src="lib/list.js"></script>
+<script src="lib/mail.js"></script>
 <style>
 /* ── A-01 v3 固有 CSS (色は LEENAI_COMMON の変数) ── */
 button{cursor:pointer;font-family:inherit;}
@@ -79,6 +80,21 @@ body{min-height:100vh;font-size:14px;}
 .v3-hold{display:flex;gap:8px;align-items:center;}
 .v3-hold input{flex:1 1 auto;min-width:0;background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:7px 10px;font-size:13px;}
 .v3-why{font-size:12px;color:var(--warn);}
+/* ③ メール確認・送付 */
+.v3-mbody{display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start;}
+.v3-mlist{flex:1 1 300px;min-width:0;background:var(--surface);border:1px solid var(--border);border-radius:8px;display:flex;flex-direction:column;overflow:hidden;}
+.v3-mlist .h{padding:12px 16px;font-size:13px;font-weight:700;background:var(--frame);}
+.v3-mlist button{display:block;width:100%;text-align:left;background:transparent;color:var(--text);border:0;border-top:1px solid var(--border);border-left:3px solid transparent;padding:12px 16px;}
+.v3-mlist button.on{border-left-color:var(--accent);background:var(--frame);}
+.v3-mlist button b{display:block;font-size:14px;}
+.v3-mlist button span{font-size:12px;color:var(--text3);}
+.v3-mview{flex:999 1 640px;min-width:0;background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:20px;display:flex;flex-direction:column;gap:12px;}
+.v3-mgrid{display:grid;grid-template-columns:72px minmax(0,1fr);gap:8px;font-size:13px;}
+.v3-mgrid > span:nth-child(odd){color:var(--text2);}
+.v3-mgrid > span{overflow-wrap:anywhere;}
+.v3-att{display:inline-block;padding:3px 10px;border:1px solid var(--border);border-radius:4px;margin:0 6px 4px 0;font-family:var(--mono,Consolas,monospace);font-size:12px;}
+.v3-mtext{background:var(--frame);border-radius:6px;padding:16px 18px;font-size:14px;line-height:1.8;white-space:pre-wrap;overflow-wrap:anywhere;margin:0;font-family:inherit;}
+.v3-mode{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:12px 16px;font-size:13px;color:var(--text2);display:flex;flex-wrap:wrap;gap:12px;align-items:center;}
 </style>
 </head>
 <body>
@@ -94,7 +110,7 @@ body{min-height:100vh;font-size:14px;}
   </nav>
 
   <main class="v3-main" id="v3List">
-    <div class="v3-dev">開発版 (3.0.0-dev.2) — 社員メニュー未接続 · 行の「確認」で ② 確認・承認 · まとめて承認・メール送付は次の版</div>
+    <div class="v3-dev">開発版 (3.0.0-dev.3) — 社員メニュー未接続 · 行の「確認」で ② 確認・承認 · 「メール確認へ」で ③ (送付記録リスト作成後) · まとめて承認は次の版</div>
 
     <div class="v3-bar">
       <div class="v3-chips" id="chips"></div>
@@ -134,7 +150,7 @@ body{min-height:100vh;font-size:14px;}
       <button class="v3-btn" disabled title="次の版で使えます">PDF 作成</button>
       <button class="v3-btn" disabled title="次の版で使えます">まとめて承認</button>
       <button class="v3-btn" id="btnManual" disabled title="次の版で使えます">手動送付 (PDF のみ)</button>
-      <button class="v3-btn acc" disabled title="次の版で使えます">メール確認へ →</button>
+      <button class="v3-btn acc" id="btnMail" disabled title="送付記録リスト 作成待ち">メール確認へ →</button>
     </div>
 
     <p class="v3-note" id="srcNote">COMPASS の購買契約から表示 · 業者・宛先・支払条件 = 購買先住所録 (Address) · 前金 = A-01 設定 (prepay.json) · 状態 = 送付記録リスト</p>
@@ -182,8 +198,42 @@ body{min-height:100vh;font-size:14px;}
           <input type="text" id="dHoldNote" placeholder="保留の理由" aria-label="保留の理由">
           <button class="v3-btn" id="btnHold">保留</button>
         </div>
-        <p class="v3-note">承認 = 送付してよい状態にするだけ (送付記録リストに「承認済」)。メール送付は次の画面 (次の版)。PDF 作成 = いまは Word (docx) をこの PC に保存のみ · PDF 変換・SharePoint 保存は次の版。</p>
+        <p class="v3-note">承認 = 送付してよい状態にするだけ (送付記録リストに「承認済」)。メール送付は ③ メール確認・送付。PDF 作成 = 送付記録リスト作成後は PDF に変換して SharePoint (古紙購買契約書/YYYY-MM/) に保存 · ハッシュを記録 (メールの添付はこの PDF) · リスト作成前は Word (docx) をこの PC に保存のみ。</p>
       </aside>
+    </div>
+  </main>
+  <!-- ③ メール確認・送付 (モックアップ Mail.dc.html) -->
+  <main class="v3-main" id="v3Mail" style="display:none">
+    <div class="v3-dhead">
+      <button class="v3-link" id="btnMailBack">← 一覧へ</button>
+      <span style="font-size:18px;font-weight:800">メール確認・送付</span>
+      <span class="v3-sub" style="font-size:13px" id="mCount"></span>
+    </div>
+    <div class="v3-msg" id="mMsgs"></div>
+    <div class="v3-mbody">
+      <section class="v3-mlist" aria-label="送付するメール">
+        <div class="h">送付するメール</div>
+        <div id="mList"></div>
+      </section>
+      <section class="v3-mview" aria-label="メールの中身" id="mView">
+        <div class="v3-mgrid" id="mHead"></div>
+        <pre class="v3-mtext" id="mText"></pre>
+        <div class="v3-acts">
+          <span class="v3-note">送付すると: 送付記録 (日時・メールID) を残し、状態 = 送付済。同じ契約はもう一度送れない (Revise は別)。</span>
+          <div style="flex:1 1 auto"></div>
+          <button class="v3-btn" id="btnMailHold">保留にする</button>
+          <button class="v3-btn pri" id="btnMailSend">この 1 通を送付</button>
+        </div>
+        <div class="v3-hold">
+          <input type="text" id="mHoldNote" placeholder="保留の理由" aria-label="保留の理由">
+        </div>
+        <div class="v3-why" id="mWhy"></div>
+      </section>
+    </div>
+    <div class="v3-mode">
+      <span>送付モード: <b style="color:var(--text)">手動</b> (v3.0) · 自動送付 (後の版): 承認済を 1 日 1〜2 回まとめて送る — 設定で切り替え</span>
+      <div style="flex:1 1 auto"></div>
+      <button class="v3-btn" id="btnMailTest" title="自分宛 1 通 (CC なし · 件名 [test]) · 記録は変えない">テスト送付 (自分宛)</button>
     </div>
   </main>
   <!-- ln-footer は LEENAI が挿入 -->
@@ -191,11 +241,12 @@ body{min-height:100vh;font-size:14px;}
 
 <script>
 // ══════════════════════════════════════════════════════
-// CONTRACT_TOOL v3/ 3.0.0-dev.2 — ④ 契約書・送付 ① 一覧 · ② 確認・承認
-// COMPASS = GET のみ · Graph = GET + 送付記録リストの行 (承認・保留) のみ — siteId が空のうちは書き込み 0
-// メール送信 0 · SharePoint へのファイル保存 0 (PDF 変換・保存は次の版 · toPdf / save は空の関数)
+// CONTRACT_TOOL v3/ 3.0.0-dev.3 — ④ 契約書・送付 ① 一覧 · ② 確認・承認 · ③ メール確認・送付
+// COMPASS = GET のみ · Graph の書き込み = siteId (送付記録リスト) が入るまで 0:
+//   送付記録リストの行 (grSend) · PDF 変換の一時ファイル (自分の OneDrive LEENAI_tmp/) と PDF 保存 (古紙購買契約書/YYYY-MM/ · 上書きなし) (grFile) ·
+//   メール 下書き → 読み直し → 送付 (/me/messages · grMail) — どれも許可した場所以外は拒否
 // ══════════════════════════════════════════════════════
-const V3_VERSION = '3.0.0-dev.2';
+const V3_VERSION = '3.0.0-dev.3';
 const GRAPH = 'https://graph.microsoft.com/v1.0/';
 // SharePoint の場所 (値は場所のみ · 業者データは無し) — driveId 空 = LEENAI_COMMON の既定ドライブ
 const A01_SP = {
@@ -205,14 +256,17 @@ const A01_SP = {
   prepayPath: 'A-01/settings/prepay.json',
   companyPath: 'A-01/settings/company.json',      // 乙 (自社) {name, zip, address, tel, fax, rep, photoMail} — レポ外 (決定 #8)
   imagePath: 'A-01/settings/images/',             // logo.png · sign.png · stamp.png — レポ外
-  sendList: { siteId: '', listName: 'A01_契約書送付' },   // siteId 空 = リスト未作成 → 状態は全て「作成待ち」 · 承認ボタン OFF
+  sendList: { siteId: '', listName: 'A01_契約書送付' },   // siteId 空 = リスト未作成 → 状態は全て「作成待ち」 · 承認・PDF 保存・送付 OFF
+  pdfDir: 'RPA Project/古紙購買契約書/',          // PDF 保存 = {pdfDir}{契約日 YYYY-MM}/{契約番号}.pdf (conflictBehavior fail)
+  tmpDir: 'LEENAI_tmp/',                          // PDF 変換の一時 docx = ログインした人の OneDrive (A-02 v2.2 と同じ · 変換後に消す)
 };
 // docx@8.5.0 — 「PDF 作成」 の時だけ読み込む · sha256 固定 (R8 · unpkg / jsdelivr 同じ値)
 const DOCX_LIB = { src: 'https://unpkg.com/docx@8.5.0/build/index.umd.js', integrity: 'sha256-AtVo0gPAGArzdgm89f9sCRnSIPkzqIyoluugVWoI+q0=' };
-const D = window.LEENAI_DOC, L = window.LEENAI_LIST;
+const D = window.LEENAI_DOC, L = window.LEENAI_LIST, M = window.LEENAI_MAIL;
 
 const ST = { rows: [], counts: {}, flags: {}, filter: '未送付', sel: {}, msgs: [], listReady: false,
-  company: null, images: null, advDate: {}, cur: null, busy: false };
+  company: null, images: null, advDate: {}, cur: null, busy: false,
+  pdfCheck: {}, groups: [], mcur: null };
 
 function esc(s) {
   return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -280,6 +334,47 @@ const LIST_IO = {
   patch: (url, body) => grSend('PATCH', url, body),
 };
 
+// ファイル書き込み (PDF 変換の一時 docx · PDF 保存) — siteId が空なら拒否 · 場所は決まったところだけ
+function fileUrlOk(method, url) {
+  const tmp = GRAPH + 'me/drive/root:/' + spEnc(A01_SP.tmpDir);
+  const pdf = GRAPH + 'drives/' + driveId() + '/root:/' + spEnc(A01_SP.pdfDir);
+  if (method === 'PUT') return url.indexOf(tmp) === 0 || (url.indexOf(pdf) === 0 && /\.pdf:\/content\?@microsoft\.graph\.conflictBehavior=fail$/.test(url));
+  if (method === 'DELETE') return /^https:\/\/graph\.microsoft\.com\/v1\.0\/me\/drive\/items\/[^/?]+$/.test(url);
+  return false;
+}
+async function grFile(method, url, bytes, ctype) {
+  if (!A01_SP.sendList.siteId || !fileUrlOk(method, url)) throw new Error('許可していない場所への書き込みは不可');
+  const token = await LEENAI.auth.token('graph');
+  if (!token) throw new Error('Graph token なし');
+  const res = await fetch(url, { method: method, headers: Object.assign({ 'Authorization': 'Bearer ' + token }, ctype ? { 'Content-Type': ctype } : {}), body: bytes || undefined });
+  if (res.status === 409) { const e = new Error('同じ名前の PDF が既にあります (上書きしません)'); e.code = 'PDF_EXISTS'; throw e; }
+  if (!res.ok) throw new Error('Graph ' + method + ' ' + res.status);
+  return res.status === 204 ? null : res.json();
+}
+
+// メール (下書き → 読み直し → 送付) — siteId が空なら拒否 · /me/messages だけ (sendMail · forward · reply は使わない)
+async function grMail(method, url, body) {
+  const ok = (method === 'POST' && url === GRAPH + 'me/messages') ||
+    (method === 'POST' && /^https:\/\/graph\.microsoft\.com\/v1\.0\/me\/messages\/[^/?]+\/send$/.test(url)) ||
+    (method === 'GET' && /^https:\/\/graph\.microsoft\.com\/v1\.0\/me\/messages\/[^/?]+\?/.test(url));
+  if (!A01_SP.sendList.siteId || !ok) throw new Error('メール: 許可していない呼び出し');
+  const token = await LEENAI.auth.token('graph');
+  if (!token) throw new Error('Graph token なし');
+  const res = await fetch(url, { method: method, headers: { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+  if (!res.ok) throw new Error('Graph ' + method + ' ' + res.status);
+  return (res.status === 202 || res.status === 204) ? null : res.json();
+}
+const MAIL_IO = {
+  get: url => grGet(url, false),
+  patch: (url, body) => grSend('PATCH', url, body),
+  pdfBytes: path => grGet(GRAPH + 'drives/' + driveId() + '/root:/' + spEnc(path) + ':/content', true),
+  sha256: bytes => M.sha256Hex(bytes),
+  createDraft: msg => grMail('POST', GRAPH + 'me/messages', msg),
+  getDraft: id => grMail('GET', GRAPH + 'me/messages/' + encodeURIComponent(id) +
+    '?$select=subject,toRecipients,ccRecipients,bccRecipients,internetMessageId&$expand=attachments($select=name,isInline)'),
+  sendDraft: id => grMail('POST', GRAPH + 'me/messages/' + encodeURIComponent(id) + '/send'),
+};
+
 async function loadCompany() {
   let c = null;
   try { c = await grGet(GRAPH + 'drives/' + driveId() + '/root:/' + spEnc(A01_SP.companyPath) + ':/content', false); } catch (e) { c = null; }
@@ -342,7 +437,7 @@ async function loadAll() {
 
     const res = L.buildListRows({ contracts: cp.contracts, details: cp.details, packers: cp.packers,
       addressBook: book, prepay: prepay, sendLog: log, period: period }, D);
-    ST.rows = res.rows; ST.counts = res.counts; ST.flags = res.flags; ST.sel = {};
+    ST.rows = res.rows; ST.counts = res.counts; ST.flags = res.flags; ST.sel = {}; ST.pdfCheck = {};
   } finally {
     LEENAI.loading.hide();
   }
@@ -392,6 +487,9 @@ function render() {
       '<td class="v3-act"><button class="v3-open" data-open="' + esc(r.no) + '">確認 →</button></td>' +
       '</tr>';
   }).join('') : '<tr><td colspan="12" class="v3-empty">この期間・条件の契約はありません</td></tr>';
+  const bm = document.getElementById('btnMail');
+  bm.disabled = !ST.listReady;
+  bm.title = ST.listReady ? '承認済 ' + (ST.counts['承認済'] || 0) + ' 件' : '送付記録リスト 作成待ち';
   renderSel();
 }
 
@@ -435,6 +533,15 @@ function bind() {
   document.getElementById('btnApprove').addEventListener('click', () => writeList('approve'));
   document.getElementById('btnHold').addEventListener('click', () => writeList('hold'));
   document.getElementById('btnPdf').addEventListener('click', makeDocx);
+  document.getElementById('btnMail').addEventListener('click', openMail);
+  document.getElementById('btnMailBack').addEventListener('click', closeMail);
+  document.getElementById('mList').addEventListener('click', e => {
+    const b = e.target.closest('[data-g]'); if (!b) return;
+    ST.mcur = b.getAttribute('data-g'); renderMail();
+  });
+  document.getElementById('btnMailSend').addEventListener('click', () => sendMail('live'));
+  document.getElementById('btnMailTest').addEventListener('click', () => sendMail('test'));
+  document.getElementById('btnMailHold').addEventListener('click', holdMail);
   document.getElementById('chkAll').addEventListener('change', e => {
     visibleRows().forEach(r => { if (e.target.checked) ST.sel[r.id] = true; else delete ST.sel[r.id]; });
     render();
@@ -486,7 +593,7 @@ function detailState(r) {
   const di = detailInputs(r);
   const models = di.inputs.map(x => D.buildContractModel(x));
   const m = models[0];
-  const checks = L.sendChecks(r, m, { listReady: ST.listReady, split: di.split });
+  const checks = L.sendChecks(r, m, { listReady: ST.listReady, split: di.split, pdf: ST.pdfCheck[r.no] });
   const other = [];
   models.forEach(mm => D.checkContractModel(mm).forEach(w => {
     if (w.code === 'NO_TO' || w.code === 'ADVANCE_NO_DATE') return;     // 点検 7 の 4 · 7 に入っている
@@ -509,11 +616,27 @@ function openDetail(no) {
   const r0 = curRow();
   if (r0 && !ST.advDate[no] && r0.log && r0.log.fields && r0.log.fields.prepay_date) ST.advDate[no] = String(r0.log.fields.prepay_date).slice(0, 10);
   document.getElementById('v3List').style.display = 'none';
+  document.getElementById('v3Mail').style.display = 'none';
   document.getElementById('v3Detail').style.display = '';
   document.getElementById('dHoldNote').value = '';
   renderDetail();
   window.scrollTo(0, 0);
   if (!ST.images) loadImages().then(im => { ST.images = im; if (ST.cur === no) renderDetail(); }).catch(() => { ST.images = null; });
+  checkPdf(r0).then(() => { if (ST.cur === no) renderDetail(); });
+}
+
+// 点検 3: 記録した PDF を読んで sha256 を照合 (GET のみ)
+async function checkPdf(r) {
+  const f = r && r.log && r.log.fields;
+  if (!ST.listReady || !f || !f.pdf_path || ST.pdfCheck[r.no]) return;
+  try {
+    const b = await grGet(GRAPH + 'drives/' + driveId() + '/root:/' + spEnc(String(f.pdf_path)) + ':/content', true);
+    if (!b) { ST.pdfCheck[r.no] = { ok: false, msg: 'PDF がない (' + f.pdf_path + ')' }; return; }
+    const h = await M.sha256Hex(b);
+    ST.pdfCheck[r.no] = h === String(f.pdf_sha256 || '').toLowerCase() ? { ok: true } : { ok: false, msg: 'PDF のハッシュが記録と違う (' + f.pdf_path + ')' };
+  } catch (e) {
+    ST.pdfCheck[r.no] = { ok: false, msg: 'PDF を読めません: ' + ((e && e.message) || e) };
+  }
 }
 function closeDetail() {
   ST.cur = null;
@@ -596,9 +719,11 @@ function renderDetail() {
   hold.disabled = !ST.listReady || ST.busy || (r.log && L.isSentLike(r.log.status));
   hold.title = ST.listReady ? '' : '送付記録リスト 作成待ち';
   const pdf = document.getElementById('btnPdf');
-  const pdfWhy = s.di.split ? '契約を分けてから' : !ST.company ? '自社 (乙) 設定待ち' : !ST.images ? '社印・署名 画像 設定待ち (' + A01_SP.imagePath + ')' : '';
+  const saved = ST.listReady && r.log && r.log.fields && r.log.fields.pdf_path;
+  const pdfWhy = s.di.split ? '契約を分けてから' : !ST.company ? '自社 (乙) 設定待ち' : !ST.images ? '社印・署名 画像 設定待ち (' + A01_SP.imagePath + ')' :
+    saved ? 'PDF 保存済 (' + r.log.fields.pdf_path + ' · 上書きしません)' : (r.log && L.isSentLike(r.log.status)) ? r.log.status : '';
   pdf.disabled = !!pdfWhy || ST.busy;
-  pdf.title = pdfWhy || 'Word (docx) をこの PC に保存 · PDF 変換・SharePoint 保存は次の版';
+  pdf.title = pdfWhy || (ST.listReady ? 'PDF に変換して SharePoint (' + A01_SP.pdfDir + 'YYYY-MM/) に保存 · ハッシュを記録' : 'Word (docx) をこの PC に保存 (PDF 保存は送付記録リスト作成後)');
 }
 
 async function writeList(kind) {
@@ -636,9 +761,26 @@ function loadDocxLib() {
     document.head.appendChild(sc);
   });
 }
-// 次の版の場所だけ (いまは何もしない · SharePoint・Graph 呼び出し 0)
-async function toPdf(docxBytes) { return { skipped: true, reason: 'PDF 変換は次の版' }; }
-async function save(pdfBytes, row) { return { skipped: true, reason: 'SharePoint 保存は次の版' }; }
+// docx → PDF (Graph ?format=pdf · 一時 docx = 自分の OneDrive LEENAI_tmp/ · 変換後に消す · A-02 v2.2 と同じ道)
+async function toPdf(docxBytes, row) {
+  const name = row.no + '_' + Date.now() + '.docx';
+  const item = await grFile('PUT', GRAPH + 'me/drive/root:/' + spEnc(A01_SP.tmpDir + name) + ':/content', docxBytes,
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+  try {
+    const pdf = await grGet(GRAPH + 'me/drive/items/' + encodeURIComponent(item.id) + '/content?format=pdf', true);
+    if (!pdf || !pdf.byteLength) throw new Error('PDF 変換の結果が空');
+    return pdf;
+  } finally {
+    try { await grFile('DELETE', GRAPH + 'me/drive/items/' + encodeURIComponent(item.id)); } catch (e) { /* 一時ファイルが残っても送付には影響なし */ }
+  }
+}
+// PDF を SharePoint に保存 (同じ名前があれば止める · 上書きしない) → {path, sha256}
+async function save(pdfBytes, row) {
+  const rev = row.log ? row.log.rev : 0;
+  const path = M.pdfPath(A01_SP.pdfDir, row, rev);
+  await grFile('PUT', GRAPH + 'drives/' + driveId() + '/root:/' + spEnc(path) + ':/content?@microsoft.graph.conflictBehavior=fail', pdfBytes, 'application/pdf');
+  return { path: path, sha256: await M.sha256Hex(pdfBytes) };
+}
 
 async function makeDocx() {
   const r = curRow(); if (!r || ST.busy) return;
@@ -648,18 +790,143 @@ async function makeDocx() {
   try {
     const lib = await loadDocxLib();
     const bytes = await D.toDocxBytes(s.m, ST.images, lib);
+    if (ST.listReady && A01_SP.sendList.siteId) {
+      // リストあり: PDF 変換 → SharePoint 保存 → 記録 (pdf_path · pdf_sha256)
+      const pdf = await toPdf(bytes, r);
+      const sv = await save(pdf, r);
+      const rec = await L.recordPdf(LIST_IO, A01_SP.sendList, r, s.m, sv);
+      LEENAI.toast('PDF を保存しました (' + sv.path + ' · ' + (rec.action === 'create' ? '新しい行 作成済' : '記録を更新') + ')', 'ok');
+      const no = r.no;
+      ST.busy = false;
+      await loadAll();
+      if (ST.rows.some(x => x.no === no)) openDetail(no);
+      return;
+    }
     const blob = new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob); a.download = r.no + '.docx';
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-    await toPdf(bytes); await save(null, r);
-    LEENAI.toast(r.no + '.docx を保存しました (PDF 変換・SharePoint 保存は次の版)', 'ok');
+    LEENAI.toast(r.no + '.docx を保存しました (PDF 保存は送付記録リスト作成後)', 'ok');
   } catch (e) {
     LEENAI.toast('PDF 作成できません: ' + ((e && (e.msg || e.message)) || e), 'warn');
   } finally {
     ST.busy = false; renderDetail();
   }
+}
+
+// ══════════════════════════════════════════════════════
+// ③ メール確認・送付 (承認済 → 業者ごとに 1 通)
+// ══════════════════════════════════════════════════════
+function meMail() { return (LEENAI.user && LEENAI.user.email) || ''; }
+function openMail() {
+  if (!ST.listReady) return;
+  document.getElementById('v3List').style.display = 'none';
+  document.getElementById('v3Detail').style.display = 'none';
+  document.getElementById('v3Mail').style.display = '';
+  document.getElementById('mHoldNote').value = '';
+  renderMail();
+  window.scrollTo(0, 0);
+}
+function closeMail() {
+  document.getElementById('v3Mail').style.display = 'none';
+  document.getElementById('v3List').style.display = '';
+  render();
+}
+function mailWhy(g, mode) {
+  const why = [];
+  if (!A01_SP.sendList.siteId || !ST.listReady) why.push('送付記録リスト 作成待ち');
+  if (!g) { why.push('承認済の契約がありません'); return why; }
+  g.problems.forEach(p => { if (!(mode === 'test' && p.code === 'NO_TO')) why.push(p.msg); });
+  if (ST.busy) why.push('処理中');
+  return why;
+}
+function renderMail() {
+  ST.groups = M.buildGroups(ST.rows, { company: ST.company, user: meMail() });
+  const gs = ST.groups;
+  if (!gs.some(g => g.key === ST.mcur)) ST.mcur = gs.length ? gs[0].key : null;
+  const g = gs.find(x => x.key === ST.mcur) || null;
+  const nRows = gs.reduce((a, x) => a + x.rows.length, 0);
+  document.getElementById('mCount').textContent = '承認済 ' + nRows + ' 件 → 業者ごとに ' + gs.length + ' 通';
+  const msgs = [];
+  if (!A01_SP.sendList.siteId) msgs.push(['w', '送付記録リスト 作成待ち — 送付できません']);
+  if (!ST.company || !(ST.company.mail && ST.company.mail.sign)) msgs.push(['w', '自社メール設定 (' + A01_SP.companyPath + ' の mail.sign) がありません — 送付できません']);
+  document.getElementById('mMsgs').innerHTML = msgs.map(m => '<div class="' + m[0] + '">' + esc(m[1]) + '</div>').join('');
+  document.getElementById('mList').innerHTML = gs.length ? gs.map(x =>
+    '<button data-g="' + esc(x.key) + '" class="' + (x.key === ST.mcur ? 'on' : '') + '"><b>' + esc(x.vendor) + '</b><span>' +
+    esc(x.rows.map(y => y.no).join(', ')) + ' · 添付 ' + x.rows.length + (x.advance ? ' · 前金あり' : '') + (x.problems.length ? ' · ⚠ ' + x.problems.length : '') +
+    '</span></button>').join('') : '<div class="v3-empty">承認済の契約はありません</div>';
+  const u = LEENAI.user || {};
+  document.getElementById('mHead').innerHTML = g ? [
+    ['差出人', (u.name ? u.name + ' ' : '') + '<' + meMail() + '>'],
+    ['To', g.to.join(', ') || '— (手動送付)'],
+    ['CC', g.cc.join(', ') || '—'],
+    ['件名', g.subject]
+  ].map(a => '<span>' + esc(a[0]) + '</span><span' + (a[0] === '件名' ? ' style="font-weight:700"' : '') + '>' + esc(a[1]) + '</span>').join('') +
+    '<span>添付</span><span>' + g.rows.map(y => '<span class="v3-att">' + esc(y.attach) + '</span>').join('') + '</span>' : '';
+  // 本文 (前金のご案内 は枠で囲む)
+  let html = '';
+  if (g) {
+    const lines = g.body.split(/\n/);
+    let inAdv = false;
+    lines.forEach((ln, i) => {
+      if (ln.indexOf('前金のご案内') === 0) { inAdv = true; html += '<span style="display:block;border:1px dashed var(--warn);border-radius:4px;padding:6px 10px">'; }
+      if (inAdv && ln.indexOf('どうぞよろしく') === 0) { inAdv = false; html += '</span>'; }
+      html += esc(ln) + (inAdv && lines[i + 1] && lines[i + 1].indexOf('どうぞよろしく') === 0 ? '' : '\n');
+    });
+    if (inAdv) html += '</span>';
+  }
+  document.getElementById('mText').innerHTML = html;
+  document.getElementById('mView').style.display = g ? '' : 'none';
+  const why = mailWhy(g, 'live');
+  const bs = document.getElementById('btnMailSend');
+  bs.disabled = why.length > 0;
+  document.getElementById('mWhy').textContent = why.length ? '送付できません: ' + why.join(' / ') : '';
+  document.getElementById('btnMailTest').disabled = mailWhy(g, 'test').length > 0;
+  document.getElementById('btnMailHold').disabled = !g || !ST.listReady || ST.busy;
+}
+
+async function sendMail(mode) {
+  const g = ST.groups.find(x => x.key === ST.mcur);
+  if (!g || ST.busy || mailWhy(g, mode).length) return;
+  const q = mode === 'test'
+    ? 'テスト送付: 自分宛 (' + meMail() + ') に 1 通 · 記録は変えません。よろしいですか?'
+    : g.vendor + ' に 1 通 (' + g.rows.map(y => y.no).join(', ') + ' · 添付 ' + g.rows.length + ') を送付します。よろしいですか?';
+  if (!window.confirm(q)) return;
+  ST.busy = true; renderMail();
+  let res = null, err = null;
+  try { res = await M.sendGroup(MAIL_IO, A01_SP.sendList, g, { mode: mode, user: meMail() }); }
+  catch (e) { err = e; }
+  ST.busy = false;
+  if (res) LEENAI.toast((mode === 'test' ? 'テスト送付しました' : '送付しました') + ' (' + g.vendor + ' · ' + res.mailGroup + ')', 'ok');
+  else LEENAI.toast((err && (err.msg || err.message)) || String(err), 'warn');
+  ST.lastSend = { mode: mode, ok: !!res, code: err ? err.code : 'OK', steps: (res || err || {}).steps || [] };
+  await loadAll();
+  openMail();
+  if (err) {
+    const box = document.getElementById('mMsgs');
+    box.innerHTML += '<div class="w">' + esc((err.msg || err.message || String(err))) + '</div>';
+  }
+}
+
+async function holdMail() {
+  const g = ST.groups.find(x => x.key === ST.mcur);
+  if (!g || ST.busy) return;
+  const note = document.getElementById('mHoldNote').value.trim();
+  if (!note) { LEENAI.toast('保留の理由を入れてください', 'warn'); return; }
+  ST.busy = true; renderMail();
+  try {
+    for (const y of g.rows) {
+      const r = ST.rows.find(x => x.no === y.no);
+      await L.holdRow(LIST_IO, A01_SP.sendList, r, detailState(r).m, { note: note });
+    }
+    LEENAI.toast('保留にしました (' + g.rows.map(y => y.no).join(', ') + ')', 'ok');
+  } catch (e) {
+    LEENAI.toast((e && (e.msg || e.message)) || String(e), 'warn');
+  }
+  ST.busy = false;
+  await loadAll();
+  openMail();
 }
 
 async function startV3() {
@@ -670,10 +937,11 @@ async function startV3() {
 LEENAI.init({
   sys:     'A-01',
   name:    '営業支援ツール v3 (開発版)',
-  version: '3.0.0-dev.2',
+  version: '3.0.0-dev.3',
   date:    '2026-11-29',
-  desc:    '契約書・送付 一覧 · 確認・承認 (開発版 · 送付記録リスト作成前は承認 OFF)',
-  graphScopes: A01_SP.sendList.siteId ? ['Sites.ReadWrite.All'] : [],   // リストができたら行の書き込み権限 (それまでは追加なし)
+  desc:    '契約書・送付 一覧 · 確認・承認 · メール確認・送付 (開発版 · 送付記録リスト作成前は承認・PDF 保存・送付 OFF)',
+  // リストができたら: 行・PDF 保存 (Sites.ReadWrite.All) · 一時 docx (Files.ReadWrite) · 下書き → 送付 (Mail.ReadWrite · Mail.Send) — それまでは追加なし
+  graphScopes: A01_SP.sendList.siteId ? ['Sites.ReadWrite.All', 'Files.ReadWrite', 'Mail.ReadWrite', 'Mail.Send'] : [],
   onReady: startV3,
 });
 </script>
