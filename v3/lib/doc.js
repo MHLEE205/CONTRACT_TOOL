@@ -1,5 +1,5 @@
 /* ✦ Powered by LEENAI Automation System
- * CONTRACT_TOOL v3 — lib/doc.js v0.1 (A-01 R6 · 2026-11-29 · 브랜치 wip/v3)
+ * CONTRACT_TOOL v3 — lib/doc.js v0.2 (A-01 R6 v0.1 · R7 v0.2 古着 문구 = 설계서 부록 D-3 · 2026-11-29)
  *
  * 계약서 (売買契約書) 서류 부품:
  *   buildContractModel(input)        입력 → 문서 모델 (계산 · 문구 채우기)
@@ -19,12 +19,11 @@
 (function (root) {
   'use strict';
 
-  var VERSION = '0.1';
+  var VERSION = '0.2';
   var POWERED = '✦ Powered by LEENAI Automation System';
 
   // ── 고정 문구 (옛 판 근거: tool/index.html v2.0 Excel 양식 leftRows · bikoLines · rightRows
-  //    / 목업 Detail.dc.html ② / 인수인계서 v2_0 §3 「向け先」「10kg 備考」)
-  // TODO 부록D 대조 — 설계서 v0.5 부록 D (古紙 문구 · D-3 古着 문구) 가 이 PC 에 없어 아직 대조 못 함
+  //    / 목업 Detail.dc.html ② / 설계서 v0.5 부록 D-3 (古紙 備考 ７ · 古着 전부) · R7 에서 한 글자씩 대조)
   var TEXT = {
     kosi: {
       label: '古紙',
@@ -43,15 +42,16 @@
     },
     furugi: {
       label: '古着',
-      // TODO 부록D 대조 — D-3 古着 문구 (판매계약 품질 기준) 원문 없음 → 자리 표시만
-      delivery: '（古着の納入条件：設計書 付録D-3 照合待ち）',
-      packing: '（古着の梱包：設計書 付録D-3 照合待ち）',
+      // 설계서 v0.5 부록 D-3 「古着 (신설)」 칸 그대로 (R7 대조 · 2026-11-29)
+      delivery: '水分12%以下、規格外品2%以下、禁忌品2%以下',
+      packing: '輸出用ベール(BALES)',
       destination: 'マレーシア、韓国向け',
       biko: [
-        '１．（設計書 付録D-3 照合待ち）',
-        '２．（設計書 付録D-3 照合待ち）',
-        '３．（設計書 付録D-3 照合待ち）',
-        '４．重量は10kg単位（10kg未満切り捨て）にて計算いたします。'
+        '１．分納可能',
+        '２．契約量の±10％は、変動可能',
+        '３．コンテナ1本あたりの重量は23,000kgを目安にお願いいたします。',
+        '４．重量は10kg単位（10kg未満切り捨て）にて計算いたします。',
+        '５．当社は反社会的勢力とは一切関わりがないことを保証します。'
       ]
     },
     korea: ['＊ 韓国向けの場合', '　－ 韓国向けの放射能写真対応お願いします。'],

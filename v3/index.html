@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<!-- CONTRACT_TOOL v3/ · 3.0.0-dev.1 · 2026-11-29 · ④ 契約書・送付 ① 一覧 (開発版 · 社員メニュー未接続) · ✦ Powered by LEENAI Automation System -->
+<html lang="ja" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link id="leenaiFavicon" rel="icon">
+<script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
+<link rel="stylesheet" href="https://mhlee205.github.io/LEENAI_COMMON/v1/leenai-common.css">
+<script src="https://mhlee205.github.io/LEENAI_COMMON/v1/leenai-common.js"></script>
+<script>if(!window.LEENAI){document.addEventListener('DOMContentLoaded',function(){document.body.innerHTML='<div style="padding:40px;font-family:sans-serif">共通ファイルの読み込みに失敗しました。ページを再読み込みしてください。</div>';});}</script>
+<script src="lib/doc.js"></script>
+<script src="lib/list.js"></script>
+<style>
+/* ── A-01 v3 固有 CSS (色は LEENAI_COMMON の変数) ── */
+button{cursor:pointer;font-family:inherit;}
+input,select{font-family:inherit;}
+body{min-height:100vh;font-size:14px;}
+.v3-nav{display:flex;flex-wrap:wrap;gap:4px;padding:0 24px;background:var(--frame);border-bottom:1px solid var(--border);}
+.v3-nav span{padding:12px 16px;color:var(--text3);font-size:14px;}
+.v3-nav span small{font-size:11px;}
+.v3-nav span.on{color:var(--text);font-weight:700;border-bottom:3px solid var(--accent);}
+.v3-main{padding:20px 24px;display:flex;flex-direction:column;gap:14px;max-width:1440px;width:100%;box-sizing:border-box;margin:0 auto;}
+.v3-dev{font-size:12px;color:var(--warn);border:1px solid var(--warn);border-radius:6px;padding:6px 12px;}
+.v3-bar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;}
+.v3-chips{display:flex;flex-wrap:wrap;gap:8px;}
+.v3-chip{background:var(--surface);color:var(--text2);border:1px solid var(--border);border-radius:16px;padding:6px 14px;font-size:13px;}
+.v3-chip.on{background:var(--accent-btn,var(--accent));color:#fff;border-color:transparent;}
+.v3-chip.hold{color:var(--warn);}
+.v3-bar label{font-size:13px;color:var(--text2);display:flex;align-items:center;gap:6px;}
+.v3-bar input{background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:6px 8px;font-size:13px;}
+.v3-btn{background:transparent;color:var(--text);border:1px solid var(--border);border-radius:6px;padding:8px 14px;font-size:13px;}
+.v3-btn.acc{color:var(--accent);border-color:var(--accent);}
+.v3-btn:disabled{opacity:.45;cursor:not-allowed;}
+.v3-msg{display:flex;flex-direction:column;gap:4px;}
+.v3-msg div{font-size:12px;border-radius:6px;padding:6px 12px;border:1px solid var(--border);color:var(--text2);}
+.v3-msg div.w{color:var(--warn);border-color:var(--warn);}
+.v3-tbl{background:var(--surface);border:1px solid var(--border);border-radius:8px;overflow-x:auto;}
+.v3-tbl table{width:100%;border-collapse:collapse;font-size:13px;min-width:1180px;}
+.v3-tbl th{padding:10px 12px;font-weight:700;text-align:left;background:var(--frame);white-space:nowrap;}
+.v3-tbl td{padding:10px 12px;border-top:1px solid var(--border);vertical-align:top;}
+.v3-tbl .r{text-align:right;font-family:var(--mono,Consolas,monospace);}
+.v3-tbl .no{font-family:var(--mono,Consolas,monospace);font-weight:700;white-space:nowrap;}
+.v3-sub{font-size:11px;color:var(--text3);}
+.v3-act{white-space:nowrap;}
+.v3-st{display:inline-block;padding:3px 10px;border-radius:12px;font-size:12px;font-weight:700;border:1px solid var(--border);color:var(--text2);white-space:nowrap;}
+.v3-st.s-made{color:var(--info,var(--accent));border-color:var(--info,var(--accent));}
+.v3-st.s-ok,.v3-st.s-sent{color:var(--ok);border-color:var(--ok);}
+.v3-st.s-hold,.v3-st.s-err{color:var(--warn);border-color:var(--warn);}
+.v3-ok{color:var(--ok);}
+.v3-ng{color:var(--warn);}
+.v3-empty{padding:28px;text-align:center;color:var(--text3);}
+.v3-foot{display:flex;flex-wrap:wrap;gap:12px;align-items:center;background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:12px 16px;}
+.v3-note{margin:0;font-size:12px;color:var(--text3);}
+</style>
+</head>
+<body>
+
+<div id="app" style="display:none">
+  <!-- ln-header は LEENAI が挿入 -->
+  <nav class="v3-nav" id="v3Nav">
+    <span>① 価格判断 <small>(v3.3)</small></span>
+    <span>② 需給計画 <small>(v3.2)</small></span>
+    <span>③ 契約入力 <small>(v3.1)</small></span>
+    <span class="on">④ 契約書・送付</span>
+    <span>⑤ 履歴</span>
+  </nav>
+
+  <main class="v3-main" id="v3List">
+    <div class="v3-dev">開発版 (3.0.0-dev.1) — 社員メニュー未接続 · PDF 作成・承認・送付は次の版で使えます · いまは一覧の表示のみ</div>
+
+    <div class="v3-bar">
+      <div class="v3-chips" id="chips"></div>
+      <div style="flex:1 1 auto"></div>
+      <label>契約日 <input type="date" id="fFrom"> 〜 <input type="date" id="fTo"></label>
+      <label>業者 <input type="text" id="fVendor" placeholder="社名・略号" style="width:150px"></label>
+      <button class="v3-btn acc" id="btnReload">COMPASS から更新</button>
+    </div>
+
+    <div class="v3-msg" id="msgs"></div>
+
+    <div class="v3-tbl">
+      <table>
+        <thead>
+          <tr>
+            <th style="width:32px"><input type="checkbox" id="chkAll" aria-label="全て選択"></th>
+            <th>状態</th>
+            <th>契約番号</th>
+            <th>業者 (甲)</th>
+            <th>品目</th>
+            <th class="r">本数</th>
+            <th class="r">数量 (kg)</th>
+            <th class="r">税込 (円)</th>
+            <th>前金</th>
+            <th>宛先</th>
+            <th>点検</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody id="rows"><tr><td colspan="12" class="v3-empty">読み込み前</td></tr></tbody>
+      </table>
+    </div>
+
+    <div class="v3-foot">
+      <span style="font-size:14px" id="selInfo">選択 <b>0 件</b></span>
+      <div style="flex:1 1 auto"></div>
+      <button class="v3-btn" disabled title="次の版で使えます">PDF 作成</button>
+      <button class="v3-btn" disabled title="次の版で使えます">まとめて承認</button>
+      <button class="v3-btn" id="btnManual" disabled title="次の版で使えます">手動送付 (PDF のみ)</button>
+      <button class="v3-btn acc" disabled title="次の版で使えます">メール確認へ →</button>
+    </div>
+
+    <p class="v3-note" id="srcNote">COMPASS の購買契約から表示 · 業者・宛先・支払条件 = 購買先住所録 (Address) · 前金 = A-01 設定 (prepay.json) · 状態 = 送付記録リスト</p>
+  </main>
+  <!-- ln-footer は LEENAI が挿入 -->
+</div>
+
+<script>
+// ══════════════════════════════════════════════════════
+// CONTRACT_TOOL v3/ 3.0.0-dev.1 — ④ 契約書・送付 ① 一覧
+// 外部は GET のみ (COMPASS · Graph) · 書き込み・送信 0
+// ══════════════════════════════════════════════════════
+const V3_VERSION = '3.0.0-dev.1';
+const GRAPH = 'https://graph.microsoft.com/v1.0/';
+// SharePoint の場所 (値は場所のみ · 業者データは無し) — driveId 空 = LEENAI_COMMON の既定ドライブ
+const A01_SP = {
+  driveId: '',
+  addressBookPath: 'RPA Project/購買先住所録.xlsx',
+  addressSheet: 'Address',
+  prepayPath: 'A-01/settings/prepay.json',
+  sendList: { siteId: '', listName: 'A01_契約書送付' },   // siteId 空 = リスト未作成 → 状態は全て「作成待ち」
+};
+const D = window.LEENAI_DOC, L = window.LEENAI_LIST;
+
+const ST = { rows: [], counts: {}, flags: {}, filter: '未送付', sel: {}, msgs: [] };
+
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+function pad(n) { return String(n).padStart(2, '0'); }
+function ymdOf(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+function monthRange() {
+  const d = new Date();
+  return { from: ymdOf(new Date(d.getFullYear(), d.getMonth(), 1)), to: ymdOf(new Date(d.getFullYear(), d.getMonth() + 1, 0)) };
+}
+function num(n) { return Number(n || 0).toLocaleString('ja-JP'); }
+function driveId() { return A01_SP.driveId || (LEENAI.SP && LEENAI.SP.DRIVE_ID) || ''; }
+function spEnc(p) { return p.split('/').map(encodeURIComponent).join('/'); }
+
+// ── 読み込み (GET のみ) ──
+async function dvGet(path) {
+  const token = await LEENAI.auth.token('dataverse');
+  const res = await fetch(LEENAI.DV_URL + '/api/data/v9.2/' + path, {
+    headers: { 'Authorization': 'Bearer ' + token, 'OData-MaxVersion': '4.0', 'OData-Version': '4.0', 'Accept': 'application/json' }
+  });
+  if (!res.ok) throw new Error('COMPASS ' + res.status);
+  return res.json();
+}
+async function grGet(url, asBinary) {
+  const token = await LEENAI.auth.token('graph');
+  if (!token) throw new Error('Graph token なし');
+  const res = await fetch(url, { headers: { 'Authorization': 'Bearer ' + token } });
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error('Graph ' + res.status);
+  return asBinary ? res.arrayBuffer() : res.json();
+}
+
+async function loadCompass(period) {
+  const pk = await dvGet('cr49f_packers?$filter=statecode eq 0' +
+    '&$select=cr49f_packerid,cr49f_id,cr49f_packer,cr49f_packer_code,cr49f_packer_name,cr49f_payment_term');
+  const ct = await dvGet('cr49f_purchase_contracts?$filter=' + encodeURIComponent(
+      'cr49f_contract_date ge ' + period.from + 'T00:00:00Z and cr49f_contract_date le ' + period.to + 'T23:59:59Z') +
+    '&$select=cr49f_purchase_contractid,cr49f_purchase_contract_no,cr49f_contract_date,_cr49f_packer_id_value,cr49f_payment_term,cr49f_latest_vanning' +
+    '&$orderby=cr49f_contract_date desc&$top=500');
+  const contracts = ct.value || [];
+  const details = [];
+  const ids = contracts.map(c => c.cr49f_purchase_contractid).filter(Boolean);
+  for (let i = 0; i < ids.length; i += 15) {
+    const f = ids.slice(i, i + 15).map(id => '_cr49f_purchase_contract_id_value eq ' + id).join(' or ');
+    const r = await dvGet('cr49f_purchase_details?$filter=' + encodeURIComponent(f) +
+      '&$select=_cr49f_purchase_contract_id_value,cr49f_count,cr49f_quantity,cr49f_price,cr49f_loading_port,cr49f_incoterms' +
+      '&$expand=cr49f_item_id($select=cr49f_item,crcf9_item_japan)');
+    (r.value || []).forEach(x => details.push(x));
+  }
+  return { packers: pk.value || [], contracts, details };
+}
+
+async function loadAddressBook() {
+  const buf = await grGet(GRAPH + 'drives/' + driveId() + '/root:/' + spEnc(A01_SP.addressBookPath) + ':/content', true);
+  if (!buf) return { ok: false, rows: [], error: 'NOT_FOUND' };
+  const wb = XLSX.read(new Uint8Array(buf), { type: 'array' });
+  const ws = wb.Sheets[A01_SP.addressSheet] || wb.Sheets[wb.SheetNames[0]];
+  return L.parseAddressBook(XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' }));
+}
+
+async function loadPrepay() {
+  return grGet(GRAPH + 'drives/' + driveId() + '/root:/' + spEnc(A01_SP.prepayPath) + ':/content', false);
+}
+
+async function loadSendLog() {
+  if (!A01_SP.sendList.siteId) return null;
+  const r = await grGet(GRAPH + 'sites/' + A01_SP.sendList.siteId + '/lists/' + encodeURIComponent(A01_SP.sendList.listName) +
+    '/items?$expand=fields&$top=500', false);
+  return r ? (r.value || []) : null;
+}
+
+async function loadAll() {
+  const period = { from: document.getElementById('fFrom').value, to: document.getElementById('fTo').value };
+  ST.msgs = [];
+  LEENAI.loading.show('COMPASS 読み込み中...');
+  try {
+    let cp;
+    try { cp = await loadCompass(period); }
+    catch (e) { ST.msgs.push(['w', 'COMPASS を読めません: ' + e.message]); cp = { packers: [], contracts: [], details: [] }; }
+
+    LEENAI.loading.update && LEENAI.loading.update('購買先住所録 読み込み中...');
+    let book = null;
+    try { book = await loadAddressBook(); if (!book.ok) ST.msgs.push(['w', '購買先住所録 (Address) を読めません (' + book.error + ') — 宛先・支払条件は COMPASS のみ']); }
+    catch (e) { book = null; ST.msgs.push(['w', '購買先住所録 を読めません: ' + e.message + ' — 宛先・支払条件は COMPASS のみ']); }
+
+    let prepay = null;
+    try { prepay = await loadPrepay(); if (!prepay) ST.msgs.push(['i', '前金規則なし (A-01 設定 prepay.json がありません) — 前金欄は「—」']); }
+    catch (e) { prepay = null; ST.msgs.push(['w', '前金規則を読めません: ' + e.message]); }
+
+    let log = null;
+    try { log = await loadSendLog(); if (!log) ST.msgs.push(['i', '送付記録リスト 作成待ち — 状態は全て「作成待ち」']); }
+    catch (e) { log = null; ST.msgs.push(['w', '送付記録リストを読めません: ' + e.message + ' — 状態は全て「作成待ち」']); }
+
+    const res = L.buildListRows({ contracts: cp.contracts, details: cp.details, packers: cp.packers,
+      addressBook: book, prepay: prepay, sendLog: log, period: period }, D);
+    ST.rows = res.rows; ST.counts = res.counts; ST.flags = res.flags; ST.sel = {};
+  } finally {
+    LEENAI.loading.hide();
+  }
+  render();
+}
+
+// ── 表示 ──
+const CHIPS = [
+  ['未送付', c => c.unsent], ['作成待ち', c => c['作成待ち']], ['作成済', c => c['作成済']], ['承認済', c => c['承認済']],
+  ['保留', c => c['保留']], ['送付済', c => c['送付済']], ['全て', c => c.all]
+];
+const ST_CLASS = { '作成待ち': '', '作成済': 's-made', '承認済': 's-ok', '保留': 's-hold', '送付中': 's-made', '送付済': 's-sent', '送付失敗': 's-err' };
+
+function visibleRows() {
+  const q = document.getElementById('fVendor').value.trim().toLowerCase();
+  return ST.rows.filter(r => {
+    if (ST.filter === '未送付' && r.status === '送付済') return false;
+    if (ST.filter !== '未送付' && ST.filter !== '全て' && r.status !== ST.filter) return false;
+    if (q && (r.vendor + ' ' + r.vendorSub + ' ' + r.no).toLowerCase().indexOf(q) < 0) return false;
+    return true;
+  });
+}
+
+function render() {
+  document.getElementById('chips').innerHTML = CHIPS.map(([k, f]) =>
+    '<button class="v3-chip' + (ST.filter === k ? ' on' : '') + (k === '保留' ? ' hold' : '') + '" data-chip="' + k + '">' +
+    esc(k === '送付済' ? '送付済 (期間内)' : k) + ' ' + (f(ST.counts) || 0) + '</button>').join('');
+  document.getElementById('msgs').innerHTML = ST.msgs.map(m => '<div class="' + m[0] + '">' + esc(m[1]) + '</div>').join('');
+  const rows = visibleRows();
+  document.getElementById('rows').innerHTML = rows.length ? rows.map(r => {
+    const chk = r.checks.length
+      ? '<span class="v3-ng" title="' + esc(r.checks.map(c => c.msg).join('\n')) + '">⚠ ' + esc(r.checks[0].msg) +
+        (r.checks.length > 1 ? ' 他' + (r.checks.length - 1) : '') + '</span>'
+      : '<span class="v3-ok">✓ 点検 OK</span>';
+    return '<tr data-no="' + esc(r.no) + '">' +
+      '<td><input type="checkbox" data-sel="' + esc(r.id) + '"' + (ST.sel[r.id] ? ' checked' : '') + ' aria-label="選択"></td>' +
+      '<td><span class="v3-st ' + (ST_CLASS[r.status] || '') + '">' + esc(r.status) + '</span></td>' +
+      '<td class="no">' + esc(r.no) + '<div class="v3-sub">' + esc(r.date) + (r.kind === 'furugi' ? ' · 古着' : '') + '</div></td>' +
+      '<td>' + esc(r.vendor) + '<div class="v3-sub">' + esc(r.vendorSub) + '</div></td>' +
+      '<td>' + esc(r.items || '—') + '</td>' +
+      '<td class="r">' + num(r.vans) + '</td>' +
+      '<td class="r">' + num(r.kg) + '</td>' +
+      '<td class="r">' + num(r.total) + '</td>' +
+      '<td>' + esc(r.prepay.text) + '<div class="v3-sub">' + esc(r.prepay.sub) + '</div></td>' +
+      '<td>' + esc(r.to) + '<div class="v3-sub">' + esc(r.toSub) + '</div></td>' +
+      '<td>' + chk + '</td>' +
+      '<td class="v3-act"><span class="v3-sub" title="次の版で使えます">' + (r.status === '作成待ち' ? 'PDF 作成' : '確認') + '</span></td>' +
+      '</tr>';
+  }).join('') : '<tr><td colspan="12" class="v3-empty">この期間・条件の契約はありません</td></tr>';
+  renderSel();
+}
+
+function renderSel() {
+  const sel = ST.rows.filter(r => ST.sel[r.id]);
+  const vendors = [...new Set(sel.map(r => r.vendor))];
+  document.getElementById('selInfo').innerHTML = '選択 <b>' + sel.length + ' 件</b>' +
+    (sel.length ? ' (' + esc(vendors.join(' / ')) + ' · ' + esc(sel.map(r => r.no).join(', ')) + ')' : '');
+  const all = document.getElementById('chkAll');
+  const vis = visibleRows();
+  all.checked = vis.length > 0 && vis.every(r => ST.sel[r.id]);
+}
+
+function bind() {
+  const p = monthRange();
+  document.getElementById('fFrom').value = p.from;
+  document.getElementById('fTo').value = p.to;
+  document.getElementById('btnReload').addEventListener('click', loadAll);
+  document.getElementById('fVendor').addEventListener('input', render);
+  ['fFrom', 'fTo'].forEach(id => document.getElementById(id).addEventListener('change', loadAll));
+  document.getElementById('chips').addEventListener('click', e => {
+    const b = e.target.closest('[data-chip]'); if (!b) return;
+    ST.filter = b.getAttribute('data-chip'); render();
+  });
+  document.getElementById('rows').addEventListener('change', e => {
+    const id = e.target.getAttribute('data-sel'); if (!id) return;
+    if (e.target.checked) ST.sel[id] = true; else delete ST.sel[id];
+    renderSel();
+  });
+  document.getElementById('chkAll').addEventListener('change', e => {
+    visibleRows().forEach(r => { if (e.target.checked) ST.sel[r.id] = true; else delete ST.sel[r.id]; });
+    render();
+  });
+}
+
+async function startV3() {
+  bind();
+  await loadAll();
+}
+
+LEENAI.init({
+  sys:     'A-01',
+  name:    '営業支援ツール v3 (開発版)',
+  version: '3.0.0-dev.1',
+  date:    '2026-11-29',
+  desc:    '契約書・送付 一覧 (開発版 · COMPASS と購買先住所録を読むだけ)',
+  onReady: startV3,
+});
+</script>
+</body>
+</html>

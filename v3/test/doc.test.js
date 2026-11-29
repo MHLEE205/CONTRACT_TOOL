@@ -58,6 +58,18 @@
       });
     });
 
+    // R7 — 古着 문구 = 설계서 부록 D-3 (자리 표시 없어짐)
+    t('古着 문구 = 부록 D-3 (納入条件 · 梱包 · 向け先 · 備考 5줄 · 照合待ち 0)', function () {
+      var F = D.TEXT.furugi;
+      eq(F.delivery, '水分12%以下、規格外品2%以下、禁忌品2%以下', '納入条件');
+      eq(F.packing, '輸出用ベール(BALES)', '梱包');
+      eq(F.destination, 'マレーシア、韓国向け', '向け先');
+      eq(F.biko.length, 5, '備考 줄 수');
+      eq(F.biko[3], '４．重量は10kg単位（10kg未満切り捨て）にて計算いたします。', '備考４');
+      if (JSON.stringify(D.TEXT).indexOf('照合待ち') >= 0) throw new Error('照合待ち 남음');
+      eq(D.TEXT.kosi.biko[6], '７．重量は10kg単位（10kg未満切り捨て）にて計算いたします。', '古紙 備考７');
+    });
+
     // 경계 시험
     t('빈 입력 → MODEL_INVALID · NO_ITEMS · ZERO_TOTAL · NO_TO', function () {
       var w = codes(D.checkContractModel(D.buildContractModel({})));
