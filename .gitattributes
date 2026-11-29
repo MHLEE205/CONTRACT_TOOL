@@ -1,0 +1,16 @@
+# CONTRACT_TOOL — 줄 끝 고정 (A-01 R2 · 2026-11-29) · ✦ Powered by LEENAI Automation System
+* text=auto eol=lf
+
+# 바이너리 (그림 · 문서 · 엑셀 · 글꼴)
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.webp binary
+*.pdf binary
+*.xlsx binary
+*.xlsm binary
+*.docx binary
+*.woff binary
+*.woff2 binary
