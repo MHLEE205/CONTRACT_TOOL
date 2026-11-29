@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- CONTRACT_TOOL v2.0.3 · 2026-11-29 · ✦ Powered by LEENAI Automation System -->
+<!-- CONTRACT_TOOL v2.0.4 · 2026-11-30 · ✦ Powered by LEENAI Automation System -->
 <html lang="ja" data-theme="dark">
 <head>
 <meta charset="UTF-8">
@@ -319,8 +319,8 @@ async function startTool() {
 LEENAI.init({
   sys:     'A-01',
   name:    '契約入力アシスタント',
-  version: '2.0.3',
-  date:    '2026-11-29',
+  version: '2.0.4',
+  date:    '2026-11-30',
   desc:    'Dataverse連携で購買契約書を自動作成します',
   onReady: startTool,
 });
@@ -867,15 +867,15 @@ function renderStep9_Qty() {
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:10px;">
       <div>
         <div class="form-label" style="margin-bottom:6px;">本数</div>
-        <div class="num-input-row"><input type="number" class="num-input" value="${S.currentDetail.count||''}" oninput="S.currentDetail.count=parseInt(this.value)||0;S.currentDetail.qty=S.currentDetail.count*${AVG_KG_PER_CONTAINER};safeSet('qtyInp',S.currentDetail.qty);setBtnDisabled('qtyNextBtn',!S.currentDetail.qty||!S.currentDetail.count)"><span class="num-unit">本</span></div>
+        <div class="num-input-row"><input type="number" class="num-input" value="${S.currentDetail.count||''}" oninput="S.currentDetail.count=parseInt(this.value)||0;S.currentDetail.qty=S.currentDetail.count*${AVG_KG_PER_CONTAINER};safeSet('qtyInp',S.currentDetail.qty);calcAvg();setBtnDisabled('qtyNextBtn',!S.currentDetail.qty||!S.currentDetail.count)"><span class="num-unit">本</span></div>
         <div class="quick-nums">${[1,2,3,5,8,10,15,20].map(n => `<div class="quick-num" onclick="S.currentDetail.count=${n};S.currentDetail.qty=${n}*${AVG_KG_PER_CONTAINER};renderStep()">${n}</div>`).join('')}</div>
       </div>
       <div>
         <div class="form-label" style="margin-bottom:6px;">数量 (KG)</div>
-        <div class="num-input-row"><input type="number" class="num-input" id="qtyInp" value="${S.currentDetail.qty||''}" oninput="S.currentDetail.qty=parseInt(this.value)||0;setBtnDisabled('qtyNextBtn',!S.currentDetail.qty||!S.currentDetail.count)"><span class="num-unit">KG</span></div>
+        <div class="num-input-row"><input type="number" class="num-input" id="qtyInp" value="${S.currentDetail.qty||''}" oninput="S.currentDetail.qty=parseInt(this.value)||0;calcAvg();setBtnDisabled('qtyNextBtn',!S.currentDetail.qty||!S.currentDetail.count)"><span class="num-unit">KG</span></div>
       </div>
     </div>
-    ${S.currentDetail.count && S.currentDetail.qty ? `<div style="font-size:13px;color:var(--accent2);font-weight:700;">→ 1本平均: ${Math.round(S.currentDetail.qty/S.currentDetail.count/100)/10} MT</div>` : ''}
+    <div id="avgLine" style="font-size:13px;color:var(--accent2);font-weight:700;${S.currentDetail.count && S.currentDetail.qty ? '' : 'display:none;'}">${S.currentDetail.count && S.currentDetail.qty ? avgText() : ''}</div>
     <div class="nav-row"><button class="btn-back" onclick="prevStep()">← 戻る</button><button class="btn-next" id="qtyNextBtn" onclick="nextStep()" ${!S.currentDetail.qty||!S.currentDetail.count?'disabled':''}>次へ →</button></div>
   </div>`;
 }
@@ -885,7 +885,7 @@ function renderStep10_Price() {
   const sug = stats?.last_price || 0;
   const hist = stats?.price_history || [];
   if (!S.currentDetail.price && sug) S.currentDetail.price = sug;
-  const isWarn = S.currentDetail.price && sug && Math.abs(S.currentDetail.price-sug)/sug > 0.2;
+  const isWarn = isPriceWarn(sug);
   return `<div class="wizard-card">
     <div class="step-label">STEP ${stepNo(10)} · 単価</div>
     <div class="step-question">${S.currentDetail.item?.code || ''} の単価は？</div>
@@ -894,11 +894,39 @@ function renderStep10_Price() {
       <div class="suggest-btn-main">💴 ¥${sug} / KG</div>
       <div class="suggest-btn-sub">${S.currentDetail.item?.code}の直近単価 ${hist.length ? '· 推移: ' + hist.map(p => '¥'+p).join(' → ') : ''}</div>
     </div>` : ''}
-    <div class="num-input-row"><input type="number" class="num-input" value="${S.currentDetail.price||''}" step="0.1" oninput="S.currentDetail.price=parseFloat(this.value)||0;calcAmt();setBtnDisabled('priceNextBtn',!S.currentDetail.price)"><span class="num-unit">¥ / KG</span></div>
-    ${isWarn ? `<div class="warn-box">⚠️ 直近単価(¥${sug})より ${Math.abs(((S.currentDetail.price-sug)/sug*100)).toFixed(0)}% ${S.currentDetail.price>sug?'高い':'低い'}単価です。確認しましたか？</div>` : ''}
+    <div class="num-input-row"><input type="number" class="num-input" value="${S.currentDetail.price||''}" step="0.1" oninput="S.currentDetail.price=parseFloat(this.value)||0;calcAmt();calcPriceWarn();setBtnDisabled('priceNextBtn',!S.currentDetail.price)"><span class="num-unit">¥ / KG</span></div>
+    <div class="warn-box" id="priceWarn" data-sug="${sug}" style="${isWarn ? '' : 'display:none;'}">${isWarn ? priceWarnText(sug) : ''}</div>
     <div id="amtBox" style="background:var(--surface2);border-radius:8px;padding:10px 14px;${S.currentDetail.price && S.currentDetail.qty ? '' : 'display:none;'}"><div style="font-size:12px;color:var(--text2);">金額 (税抜)</div><div style="font-size:18px;font-weight:700;color:var(--accent2);" id="amtPrev">${S.currentDetail.price && S.currentDetail.qty ? '¥'+Math.floor(S.currentDetail.qty*S.currentDetail.price).toLocaleString() : ''}</div></div>
     <div class="nav-row"><button class="btn-back" onclick="prevStep()">← 戻る</button><button class="btn-next" id="priceNextBtn" onclick="nextStep()" ${!S.currentDetail.price?'disabled':''}>次へ →</button></div>
   </div>`;
+}
+
+// v2.0.4: 1本平均 の行は常に描いておき、本数・数量 (KG) 入力のたびに値と表示/非表示を更新 (計算式は同じ)
+function avgText() {
+  return `→ 1本平均: ${Math.round(S.currentDetail.qty/S.currentDetail.count/100)/10} MT`;
+}
+function calcAvg() {
+  const el = document.getElementById('avgLine');
+  if (!el) return;
+  const ok = S.currentDetail.count && S.currentDetail.qty;
+  el.textContent = ok ? avgText() : '';
+  el.style.display = ok ? '' : 'none';
+}
+
+// v2.0.4: 直近単価 警告は常に描いておき、単価 入力のたびに同じ条件で表示/非表示を更新 (条件・文言は同じ)
+function isPriceWarn(sug) {
+  return S.currentDetail.price && sug && Math.abs(S.currentDetail.price-sug)/sug > 0.2;
+}
+function priceWarnText(sug) {
+  return `⚠️ 直近単価(¥${sug})より ${Math.abs(((S.currentDetail.price-sug)/sug*100)).toFixed(0)}% ${S.currentDetail.price>sug?'高い':'低い'}単価です。確認しましたか？`;
+}
+function calcPriceWarn() {
+  const el = document.getElementById('priceWarn');
+  if (!el) return;
+  const sug = parseFloat(el.dataset.sug) || 0;
+  const ok = isPriceWarn(sug);
+  el.textContent = ok ? priceWarnText(sug) : '';
+  el.style.display = ok ? '' : 'none';
 }
 
 // v2.0.3: 金額 (税抜) 欄は常に描いておき、値があれば表示・なければ非表示 (計算式は同じ)
