@@ -327,7 +327,7 @@
         children: ch, width: w ? { size: w, type: WidthType.DXA } : undefined,
         shading: o.bg ? { fill: o.bg, type: ShadingType.CLEAR } : undefined,
         borders: o.borders || NOB, verticalAlign: o.va || VerticalAlign.CENTER,
-        margins: { top: 80, bottom: 80, left: 120, right: 120 }, columnSpan: o.span || 1
+        margins: { top: 50, bottom: 50, left: 120, right: 120 }, columnSpan: o.span || 1
       });
     }
     function tbl(cw, rows, borders) {
@@ -336,6 +336,7 @@
     var b = m.buyer, s = m.seller;
     var children = [];
 
+    // 여백 = A-02 보다 조금 좁힘 (前金 줄 · 合計 줄 · 備考７ 이 늘어도 A4 1쪽 · R6 Word 변환으로 확인)
     // 1. 머리 (로고 · 日付 · 契約番号 · Revise)
     var hL = Math.round(CW * 0.5), hR = CW - hL;
     var head = [
@@ -389,7 +390,7 @@
     function dC(t, w, a, bg, c, bold) {
       return new TableCell({ children: [pr([tx(t, { size: 15, color: c || BLACK, bold: bold })], { alignment: a || AlignmentType.LEFT })],
         width: { size: w, type: WidthType.DXA }, shading: { fill: bg || WHITE, type: ShadingType.CLEAR }, borders: rowBd,
-        margins: { top: 70, bottom: 70, left: 100, right: 100 } });
+        margins: { top: 45, bottom: 45, left: 100, right: 100 } });
     }
     var itemRows = m.items.map(function (d, i) {
       var bg = i % 2 ? XLGRAY : WHITE;
@@ -423,7 +424,7 @@
       var cell = function (t, w, sz, c) {
         return new TableCell({ children: [pr([tx(t, { size: sz, color: dark ? WHITE : c, bold: dark })], { alignment: AlignmentType.RIGHT })],
           width: { size: w, type: WidthType.DXA }, shading: { fill: dark ? BLACK : 'FAFAFA', type: ShadingType.CLEAR },
-          borders: { top: nob(), bottom: bd(BORDER, 2), left: nob(), right: nob() }, margins: { top: 60, bottom: 60, left: 100, right: 100 } });
+          borders: { top: nob(), bottom: bd(BORDER, 2), left: nob(), right: nob() }, margins: { top: 35, bottom: 35, left: 100, right: 100 } });
       };
       return new TableRow({ children: [cell(lbl, tLW, 14, MGRAY), cell(val, tRW, dark ? 16 : 15, BLACK)] });
     }
@@ -438,7 +439,7 @@
     // 6. 조건 (왼쪽) · 韓国向け · 写真お送り先 (오른쪽)
     var cLW = Math.round(CW * 0.62), cRW = CW - cLW;
     var cLines = m.conditions.map(function (c) {
-      return pr([tx(c[0] + '：', { size: 15, bold: true }), tx(c[1], { size: 15, color: DGRAY })], { spacing: { after: 28 } });
+      return pr([tx(c[0] + '：', { size: 15, bold: true }), tx(c[1], { size: 15, color: DGRAY })], { spacing: { after: 14 } });
     });
     var rLines = m.notesRight.map(function (l) {
       var head2 = l.indexOf('＊') === 0;
@@ -453,14 +454,14 @@
     var bLW = Math.round(CW * 0.58), bRW = CW - bLW;
     children.push(tbl([bLW, bRW], [new TableRow({ children: [
       mkC([pr([tx('＜備考＞', { size: 15, bold: true })], { spacing: { before: 50, after: 20 } })]
-        .concat(m.biko.map(function (t) { return pr([tx(t, { size: 14, color: DGRAY })], { spacing: { after: 12 } }); }), [ep(4)]),
+        .concat(m.biko.map(function (t) { return pr([tx(t, { size: 14, color: DGRAY })], { spacing: { after: 4 } }); }), [ep(4)]),
         bLW, { va: VerticalAlign.TOP }),
       mkC([pr([tx('＜特記事項＞', { size: 15, bold: true })], { spacing: { before: 50, after: 20 } }),
         pr([tx(m.tokki, { size: 14, color: DGRAY })], { spacing: { after: 10 } }), ep(4)],
         bRW, { va: VerticalAlign.TOP, borders: { top: nob(), bottom: nob(), left: bd(BORDER, 4), right: nob() } })
     ] })], Object.assign({}, NOB, { bottom: bd(BORDER, 4), left: bd(BORDER, 4), right: bd(BORDER, 4) })));
 
-    // 8. 서명란 (甲 = 빈칸 · 乙 = 대표자 + 서명 + 도장)
+    // 8. 서명란 (甲 = 빈칸 · 乙 = 대표자 + 서명 + 도장) — 甲 빈 줄은 ep(4) (A-02 ep(80) 은 前金 줄 · 合計 줄이 늘면 ✦ 가 2쪽으로 넘침 · 줄 높이는 乙 이미지가 정함)
     function signBlock(badge, role, name, hasSign) {
       return mkC([
         pr([tx(badge + '（' + role + '）', { size: 14, bold: true, color: WHITE })], { spacing: { before: 40, after: 40 }, shading: { fill: badge === '甲' ? BLACK : DGRAY, type: ShadingType.CLEAR } }),
@@ -469,7 +470,7 @@
         pr([tx(b.rep, { size: 14, color: DGRAY })], { spacing: { after: 20 } }),
         pr([new ImageRun({ data: assets.sign, transformation: { width: 130, height: 70 } }),
           new ImageRun({ data: assets.stamp, transformation: { width: 68, height: 68 } })], { alignment: AlignmentType.LEFT, spacing: { after: 10 } })
-      ] : [ep(80)]).concat([ep(4)]), pW, { va: VerticalAlign.TOP });
+      ] : [ep(4)]).concat([ep(4)]), pW, { va: VerticalAlign.TOP });
     }
     children.push(tbl([pW, 160, pW], [new TableRow({ children: [
       signBlock('甲', '売主', s.name, false), mkC([ep()], 160), signBlock('乙', '買主', b.name, true)
