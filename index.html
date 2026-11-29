@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- CONTRACT_TOOL v2.0.4 · 2026-11-30 · ✦ Powered by LEENAI Automation System -->
+<!-- CONTRACT_TOOL v2.0.5 · 2026-11-30 · ✦ Powered by LEENAI Automation System -->
 <html lang="ja" data-theme="dark">
 <head>
 <meta charset="UTF-8">
@@ -290,7 +290,7 @@ function initState() {
     step: 0, mode: null, type: null, reviseNo: '',
     packer: null, contractDate: today(),
     paymentTerm: '', exchangeRate: DEMO_EXCHANGE, deadline: '',
-    details: [], currentDetail: null, contractNo: '', reviseDate: today(),
+    details: [], currentDetail: null, contractNo: '', contractNoManual: '', reviseDate: today(),
   };
 }
 
@@ -319,7 +319,7 @@ async function startTool() {
 LEENAI.init({
   sys:     'A-01',
   name:    '契約入力アシスタント',
-  version: '2.0.4',
+  version: '2.0.5',
   date:    '2026-11-30',
   desc:    'Dataverse連携で購買契約書を自動作成します',
   onReady: startTool,
@@ -995,19 +995,24 @@ function renderStep12_DetailConfirm() {
 function removeDetail(i) { S.details.splice(i,1); renderStep(); }
 
 function renderStep13_ContractNo() {
-  if (!S.contractNo || S.mode === 'new') S.contractNo = suggestNo();
+  // v2.0.5: 手入力の番号は 戻る → 次へ で再描画しても保持 (同じモード・同じ業者の間だけ)。📋 は自動採番のまま
+  const manualKept = S.mode === 'new' && S.contractNoManual === contractNoKey();
+  if (!S.contractNo || (S.mode === 'new' && !manualKept)) S.contractNo = suggestNo();
+  const boxNo = S.mode === 'new' ? suggestNo() : S.contractNo;
   return `<div class="wizard-card">
     <div class="step-label">STEP ${stepNo(13)} · 契約番号</div>
     <div class="step-question">契約番号を確認してください</div>
     <div class="suggest-btn">
-      <div class="suggest-btn-main">📋 ${S.contractNo}</div>
+      <div class="suggest-btn-main">📋 ${boxNo}</div>
       <div class="suggest-btn-sub">${S.mode==='revise'?'変更元番号を引き継ぎ':'Dataverse 既存件数 + 1 で自動採番'}</div>
     </div>
     <div style="font-size:12px;color:var(--text2);margin:8px 0 6px;">または手動入力:</div>
-    <input class="text-input" value="${S.contractNo}" style="width:210px;font-weight:700;font-size:16px;letter-spacing:1px;" oninput="S.contractNo=this.value.toUpperCase()">
+    <input class="text-input" value="${S.contractNo}" style="width:210px;font-weight:700;font-size:16px;letter-spacing:1px;" oninput="S.contractNo=this.value.toUpperCase();S.contractNoManual=contractNoKey()">
     <div class="nav-row"><button class="btn-back" onclick="prevStep()">← 戻る</button><button class="btn-next" onclick="nextStep()">最終確認へ →</button></div>
   </div>`;
 }
+
+function contractNoKey() { return (S.mode || '') + '|' + (S.packer?.id || ''); }
 
 function suggestNo() {
   const ryakugo = S.packer?.ryakugo || 'XX';
