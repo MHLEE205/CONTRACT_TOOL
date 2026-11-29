@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- CONTRACT_TOOL v3/ · 3.0.0-dev.1 · 2026-11-29 · ④ 契約書・送付 ① 一覧 (開発版 · 社員メニュー未接続) · ✦ Powered by LEENAI Automation System -->
+<!-- CONTRACT_TOOL v3/ · 3.0.0-dev.2 · 2026-11-29 · ④ 契約書・送付 ① 一覧 · ② 確認・承認 (開発版 · 社員メニュー未接続) · ✦ Powered by LEENAI Automation System -->
 <html lang="ja" data-theme="dark">
 <head>
 <meta charset="UTF-8">
@@ -52,6 +52,33 @@ body{min-height:100vh;font-size:14px;}
 .v3-empty{padding:28px;text-align:center;color:var(--text3);}
 .v3-foot{display:flex;flex-wrap:wrap;gap:12px;align-items:center;background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:12px 16px;}
 .v3-note{margin:0;font-size:12px;color:var(--text3);}
+.v3-open{background:transparent;color:var(--accent);border:1px solid var(--accent);border-radius:6px;padding:4px 10px;font-size:12px;}
+/* ② 確認・承認 */
+.v3-dhead{display:flex;flex-wrap:wrap;align-items:center;gap:12px;}
+.v3-dhead .dno{font-size:18px;font-weight:800;font-family:var(--mono,Consolas,monospace);}
+.v3-link{background:transparent;border:0;color:var(--accent);padding:0;font-size:13px;}
+.v3-dbody{display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start;}
+.v3-prev{flex:999 1 640px;min-width:0;display:flex;flex-direction:column;align-items:center;gap:14px;background:var(--bg,#0f1117);border:1px solid var(--border);border-radius:8px;padding:24px;}
+.v3-prev .ln-doc{box-shadow:0 4px 24px rgba(0,0,0,.4);}
+.v3-prev .ptitle{align-self:stretch;font-size:12px;color:var(--warn);}
+.v3-side{flex:1 1 380px;min-width:0;display:flex;flex-direction:column;gap:14px;}
+.v3-card{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:16px;display:flex;flex-direction:column;gap:8px;}
+.v3-card h3{margin:0;font-size:15px;}
+.v3-card h3 small{font-size:12px;color:var(--text3);font-weight:400;}
+.v3-grid{display:grid;grid-template-columns:120px minmax(0,1fr);gap:8px;font-size:13px;align-items:center;}
+.v3-grid > span:nth-child(odd),.v3-grid > label{color:var(--text2);}
+.v3-grid input{background:var(--surface);color:var(--text);border:1px solid var(--accent);border-radius:6px;padding:7px 10px;font-size:14px;}
+.v3-ck{display:flex;gap:8px;font-size:13px;align-items:flex-start;}
+.v3-ck .i{width:16px;flex:0 0 16px;text-align:center;}
+.v3-ck .m{display:block;font-size:11px;color:var(--text3);}
+.v3-ck.ok .i{color:var(--ok);}
+.v3-ck.ng .i,.v3-ck.ng .l{color:var(--warn);}
+.v3-ck.next .i,.v3-ck.next .l,.v3-ck.na .i,.v3-ck.na .l{color:var(--text3);}
+.v3-acts{display:flex;flex-wrap:wrap;gap:10px;align-items:center;}
+.v3-btn.pri{background:var(--accent-btn,var(--accent));color:#fff;border-color:transparent;font-weight:700;padding:10px 20px;}
+.v3-hold{display:flex;gap:8px;align-items:center;}
+.v3-hold input{flex:1 1 auto;min-width:0;background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:7px 10px;font-size:13px;}
+.v3-why{font-size:12px;color:var(--warn);}
 </style>
 </head>
 <body>
@@ -67,7 +94,7 @@ body{min-height:100vh;font-size:14px;}
   </nav>
 
   <main class="v3-main" id="v3List">
-    <div class="v3-dev">開発版 (3.0.0-dev.1) — 社員メニュー未接続 · PDF 作成・承認・送付は次の版で使えます · いまは一覧の表示のみ</div>
+    <div class="v3-dev">開発版 (3.0.0-dev.2) — 社員メニュー未接続 · 行の「確認」で ② 確認・承認 · まとめて承認・メール送付は次の版</div>
 
     <div class="v3-bar">
       <div class="v3-chips" id="chips"></div>
@@ -112,15 +139,63 @@ body{min-height:100vh;font-size:14px;}
 
     <p class="v3-note" id="srcNote">COMPASS の購買契約から表示 · 業者・宛先・支払条件 = 購買先住所録 (Address) · 前金 = A-01 設定 (prepay.json) · 状態 = 送付記録リスト</p>
   </main>
+
+  <!-- ② 確認・承認 (목업 Detail.dc.html) -->
+  <main class="v3-main" id="v3Detail" style="display:none">
+    <div class="v3-dhead">
+      <button class="v3-link" id="btnBack">← 一覧へ</button>
+      <span class="dno" id="dNo"></span>
+      <span class="v3-st" id="dSt"></span>
+      <span style="font-size:14px" id="dVendor"></span>
+      <span class="v3-sub" style="font-size:12px" id="dSame"></span>
+    </div>
+    <div class="v3-msg" id="dMsgs"></div>
+    <div class="v3-dbody">
+      <section class="v3-prev" aria-label="契約書プレビュー" id="dPrev"></section>
+      <aside class="v3-side">
+        <div class="v3-card" id="dAdv">
+          <h3>前金 <small>A-01 設定 (prepay.json) の前金ルール</small></h3>
+          <div style="font-size:13px;color:var(--text2)" id="dAdvRule"></div>
+          <div class="v3-grid" id="dAdvGrid">
+            <span>前金率</span><span id="dAdvPct"></span>
+            <span>前金額 (税込)</span><span id="dAdvAmt" style="font-family:var(--mono,Consolas,monospace)"></span>
+            <label for="dAdvDate">振込予定日</label><input id="dAdvDate" type="date">
+          </div>
+          <div style="font-size:12px" id="dAdvPay"></div>
+        </div>
+        <div class="v3-card">
+          <h3>宛先 <small>購買先住所録 (Address) · MAIL1 = To · MAIL2~ = CC</small></h3>
+          <div class="v3-grid" style="grid-template-columns:48px minmax(0,1fr)" id="dTo"></div>
+        </div>
+        <div class="v3-card">
+          <h3>送付前の点検</h3>
+          <div id="dChecks" style="display:flex;flex-direction:column;gap:6px"></div>
+          <div id="dOther" style="display:flex;flex-direction:column;gap:6px"></div>
+        </div>
+        <div class="v3-acts">
+          <button class="v3-btn" id="btnPdf">PDF 作成</button>
+          <div style="flex:1 1 auto"></div>
+          <button class="v3-btn pri" id="btnApprove">承認する</button>
+        </div>
+        <div class="v3-why" id="dWhy"></div>
+        <div class="v3-hold">
+          <input type="text" id="dHoldNote" placeholder="保留の理由" aria-label="保留の理由">
+          <button class="v3-btn" id="btnHold">保留</button>
+        </div>
+        <p class="v3-note">承認 = 送付してよい状態にするだけ (送付記録リストに「承認済」)。メール送付は次の画面 (次の版)。PDF 作成 = いまは Word (docx) をこの PC に保存のみ · PDF 変換・SharePoint 保存は次の版。</p>
+      </aside>
+    </div>
+  </main>
   <!-- ln-footer は LEENAI が挿入 -->
 </div>
 
 <script>
 // ══════════════════════════════════════════════════════
-// CONTRACT_TOOL v3/ 3.0.0-dev.1 — ④ 契約書・送付 ① 一覧
-// 外部は GET のみ (COMPASS · Graph) · 書き込み・送信 0
+// CONTRACT_TOOL v3/ 3.0.0-dev.2 — ④ 契約書・送付 ① 一覧 · ② 確認・承認
+// COMPASS = GET のみ · Graph = GET + 送付記録リストの行 (承認・保留) のみ — siteId が空のうちは書き込み 0
+// メール送信 0 · SharePoint へのファイル保存 0 (PDF 変換・保存は次の版 · toPdf / save は空の関数)
 // ══════════════════════════════════════════════════════
-const V3_VERSION = '3.0.0-dev.1';
+const V3_VERSION = '3.0.0-dev.2';
 const GRAPH = 'https://graph.microsoft.com/v1.0/';
 // SharePoint の場所 (値は場所のみ · 業者データは無し) — driveId 空 = LEENAI_COMMON の既定ドライブ
 const A01_SP = {
@@ -128,11 +203,16 @@ const A01_SP = {
   addressBookPath: 'RPA Project/購買先住所録.xlsx',
   addressSheet: 'Address',
   prepayPath: 'A-01/settings/prepay.json',
-  sendList: { siteId: '', listName: 'A01_契約書送付' },   // siteId 空 = リスト未作成 → 状態は全て「作成待ち」
+  companyPath: 'A-01/settings/company.json',      // 乙 (自社) {name, zip, address, tel, fax, rep, photoMail} — レポ外 (決定 #8)
+  imagePath: 'A-01/settings/images/',             // logo.png · sign.png · stamp.png — レポ外
+  sendList: { siteId: '', listName: 'A01_契約書送付' },   // siteId 空 = リスト未作成 → 状態は全て「作成待ち」 · 承認ボタン OFF
 };
+// docx@8.5.0 — 「PDF 作成」 の時だけ読み込む · sha256 固定 (R8 · unpkg / jsdelivr 同じ値)
+const DOCX_LIB = { src: 'https://unpkg.com/docx@8.5.0/build/index.umd.js', integrity: 'sha256-AtVo0gPAGArzdgm89f9sCRnSIPkzqIyoluugVWoI+q0=' };
 const D = window.LEENAI_DOC, L = window.LEENAI_LIST;
 
-const ST = { rows: [], counts: {}, flags: {}, filter: '未送付', sel: {}, msgs: [] };
+const ST = { rows: [], counts: {}, flags: {}, filter: '未送付', sel: {}, msgs: [], listReady: false,
+  company: null, images: null, advDate: {}, cur: null, busy: false };
 
 function esc(s) {
   return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -170,7 +250,7 @@ async function loadCompass(period) {
     '&$select=cr49f_packerid,cr49f_id,cr49f_packer,cr49f_packer_code,cr49f_packer_name,cr49f_payment_term');
   const ct = await dvGet('cr49f_purchase_contracts?$filter=' + encodeURIComponent(
       'cr49f_contract_date ge ' + period.from + 'T00:00:00Z and cr49f_contract_date le ' + period.to + 'T23:59:59Z') +
-    '&$select=cr49f_purchase_contractid,cr49f_purchase_contract_no,cr49f_contract_date,_cr49f_packer_id_value,cr49f_payment_term,cr49f_latest_vanning' +
+    '&$select=cr49f_purchase_contractid,cr49f_purchase_contract_no,cr49f_contract_date,_cr49f_packer_id_value,cr49f_payment_term,cr49f_latest_vanning,modifiedon' +
     '&$orderby=cr49f_contract_date desc&$top=500');
   const contracts = ct.value || [];
   const details = [];
@@ -183,6 +263,37 @@ async function loadCompass(period) {
     (r.value || []).forEach(x => details.push(x));
   }
   return { packers: pk.value || [], contracts, details };
+}
+
+// 送付記録リストの行だけ (承認・保留) — siteId が空なら呼ばれない (L.approveRow / holdRow が LIST_NOT_READY で止める)
+async function grSend(method, url, body) {
+  if (!A01_SP.sendList.siteId || url.indexOf(GRAPH + 'sites/' + A01_SP.sendList.siteId + '/lists/') !== 0) throw new Error('送付記録リスト以外への書き込みは不可');
+  const token = await LEENAI.auth.token('graph');
+  if (!token) throw new Error('Graph token なし');
+  const res = await fetch(url, { method: method, headers: { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  if (!res.ok) throw new Error('Graph ' + method + ' ' + res.status);
+  return res.status === 204 ? null : res.json();
+}
+const LIST_IO = {
+  get: url => grGet(url, false),
+  post: (url, body) => grSend('POST', url, body),
+  patch: (url, body) => grSend('PATCH', url, body),
+};
+
+async function loadCompany() {
+  let c = null;
+  try { c = await grGet(GRAPH + 'drives/' + driveId() + '/root:/' + spEnc(A01_SP.companyPath) + ':/content', false); } catch (e) { c = null; }
+  const base = { tel: (LEENAI.COMPANY || {}).tel || '', fax: (LEENAI.COMPANY || {}).fax || '' };
+  return c ? Object.assign(base, c) : null;
+}
+async function loadImages() {
+  const out = {};
+  for (const k of ['logo', 'sign', 'stamp']) {
+    const b = await grGet(GRAPH + 'drives/' + driveId() + '/root:/' + spEnc(A01_SP.imagePath + k + '.png') + ':/content', true);
+    if (!b) return null;
+    out[k] = new Uint8Array(b);
+  }
+  return out;
 }
 
 async function loadAddressBook() {
@@ -223,8 +334,11 @@ async function loadAll() {
     catch (e) { prepay = null; ST.msgs.push(['w', '前金規則を読めません: ' + e.message]); }
 
     let log = null;
-    try { log = await loadSendLog(); if (!log) ST.msgs.push(['i', '送付記録リスト 作成待ち — 状態は全て「作成待ち」']); }
+    try { log = await loadSendLog(); if (!log) ST.msgs.push(['i', '送付記録リスト 作成待ち — 状態は全て「作成待ち」 · 承認はリスト作成後']); }
     catch (e) { log = null; ST.msgs.push(['w', '送付記録リストを読めません: ' + e.message + ' — 状態は全て「作成待ち」']); }
+    ST.listReady = !!log;
+
+    if (!ST.company) { try { ST.company = await loadCompany(); } catch (e) { ST.company = null; } }
 
     const res = L.buildListRows({ contracts: cp.contracts, details: cp.details, packers: cp.packers,
       addressBook: book, prepay: prepay, sendLog: log, period: period }, D);
@@ -275,7 +389,7 @@ function render() {
       '<td>' + esc(r.prepay.text) + '<div class="v3-sub">' + esc(r.prepay.sub) + '</div></td>' +
       '<td>' + esc(r.to) + '<div class="v3-sub">' + esc(r.toSub) + '</div></td>' +
       '<td>' + chk + '</td>' +
-      '<td class="v3-act"><span class="v3-sub" title="次の版で使えます">' + (r.status === '作成待ち' ? 'PDF 作成' : '確認') + '</span></td>' +
+      '<td class="v3-act"><button class="v3-open" data-open="' + esc(r.no) + '">確認 →</button></td>' +
       '</tr>';
   }).join('') : '<tr><td colspan="12" class="v3-empty">この期間・条件の契約はありません</td></tr>';
   renderSel();
@@ -307,10 +421,245 @@ function bind() {
     if (e.target.checked) ST.sel[id] = true; else delete ST.sel[id];
     renderSel();
   });
+  document.getElementById('rows').addEventListener('click', e => {
+    const b = e.target.closest('[data-open]'); if (!b) return;
+    openDetail(b.getAttribute('data-open'));
+  });
+  document.getElementById('btnBack').addEventListener('click', closeDetail);
+  document.getElementById('dSame').addEventListener('click', e => {
+    const b = e.target.closest('[data-open]'); if (b) openDetail(b.getAttribute('data-open'));
+  });
+  document.getElementById('dAdvDate').addEventListener('input', e => {
+    if (ST.cur) { ST.advDate[ST.cur] = e.target.value; renderDetail(); }
+  });
+  document.getElementById('btnApprove').addEventListener('click', () => writeList('approve'));
+  document.getElementById('btnHold').addEventListener('click', () => writeList('hold'));
+  document.getElementById('btnPdf').addEventListener('click', makeDocx);
   document.getElementById('chkAll').addEventListener('change', e => {
     visibleRows().forEach(r => { if (e.target.checked) ST.sel[r.id] = true; else delete ST.sel[r.id]; });
     render();
   });
+}
+
+// ══════════════════════════════════════════════════════
+// ② 確認・承認
+// ══════════════════════════════════════════════════════
+function curRow() { return ST.rows.find(r => r.no === ST.cur) || null; }
+
+// 前金規則 → {pct: rest} (規則の rest 文言) · 品目別の率
+function ruleRest(rule) {
+  const o = {};
+  if (!rule) return o;
+  if (rule.default && rule.default.prepay_pct) o[String(Math.round(rule.default.prepay_pct))] = rule.default.rest || '';
+  (rule.by_item || []).forEach(b => { if (b.prepay_pct) o[String(Math.round(b.prepay_pct))] = b.rest || ''; });
+  return o;
+}
+function ruleText(rule) {
+  if (!rule) return '';
+  const d = rule.default || {};
+  const parts = ['基本 ' + (d.prepay_pct || 0) + '%' + (d.rest ? ' / ' + d.rest : '')];
+  (rule.by_item || []).forEach(b => parts.push((b.items || []).join('・') + ' は ' + b.prepay_pct + '%' + (b.rest ? ' / ' + b.rest : '')));
+  return parts.join(' · ');
+}
+
+// 画面の 1 契約 → doc.js 入力 (乙 = 自社設定 · 前金 = 規則の率 + 入力した振込予定日)
+function detailInputs(r) {
+  const base = JSON.parse(JSON.stringify(r.input));
+  base.buyer = ST.company || {};
+  const date = ST.advDate[r.no] || '';
+  const rates = [...new Set(r.prepay.rates)];
+  if (r.rule && rates.length > 1) {
+    const nums = {}, rest = ruleRest(r.rule), terms = {};
+    rates.forEach(k => { nums[String(k)] = '(番号未定)'; if (rest[String(k)]) terms[String(k)] = k + '%前金、' + rest[String(k)]; });
+    base.advance = { date: date };
+    base.paymentTerms = terms;
+    return { split: true, inputs: D.splitByAdvance(base, nums) };
+  }
+  if (r.rule && rates[0] > 0) base.advance = { rate: rates[0], date: date };
+  return { split: false, inputs: [base] };
+}
+
+// 承認を止める doc 点検 (金額 0 · 品目なし · 必須 · 港 · 前金率 ↔ 支払条件 文言)
+const BLOCK_DOC = ['MODEL_INVALID', 'NO_ITEMS', 'ZERO_TOTAL', 'NO_PORT', 'PAY_PCT_MISMATCH', 'PAY_PCT_UNKNOWN'];
+
+function detailState(r) {
+  const di = detailInputs(r);
+  const models = di.inputs.map(x => D.buildContractModel(x));
+  const m = models[0];
+  const checks = L.sendChecks(r, m, { listReady: ST.listReady, split: di.split });
+  const other = [];
+  models.forEach(mm => D.checkContractModel(mm).forEach(w => {
+    if (w.code === 'NO_TO' || w.code === 'ADVANCE_NO_DATE') return;     // 点検 7 の 4 · 7 に入っている
+    if (!other.some(o => o.code === w.code && o.msg === w.msg)) other.push({ code: w.code, msg: w.msg, block: BLOCK_DOC.includes(w.code) });
+  }));
+  r.checks.forEach(c => {
+    if (['NO_TO', 'NO_ADDR', 'ADVANCE_SPLIT', 'PAY_PCT_MISMATCH', 'PAY_PCT_UNKNOWN'].includes(c.code)) return;   // 上と重なる
+    other.push({ code: c.code, msg: c.msg, block: c.code === 'NO_DETAILS' });
+  });
+  const why = [];
+  if (!ST.listReady) why.push('送付記録リスト 作成待ち');
+  checks.filter(c => c.state === 'ng').forEach(c => why.push(c.no + '. ' + c.msg));
+  other.filter(o => o.block).forEach(o => why.push(o.msg));
+  if (r.status === '承認済') why.push('承認済');
+  return { di, models, m, checks, other, why, canApprove: why.length === 0 };
+}
+
+function openDetail(no) {
+  ST.cur = no;
+  const r0 = curRow();
+  if (r0 && !ST.advDate[no] && r0.log && r0.log.fields && r0.log.fields.prepay_date) ST.advDate[no] = String(r0.log.fields.prepay_date).slice(0, 10);
+  document.getElementById('v3List').style.display = 'none';
+  document.getElementById('v3Detail').style.display = '';
+  document.getElementById('dHoldNote').value = '';
+  renderDetail();
+  window.scrollTo(0, 0);
+  if (!ST.images) loadImages().then(im => { ST.images = im; if (ST.cur === no) renderDetail(); }).catch(() => { ST.images = null; });
+}
+function closeDetail() {
+  ST.cur = null;
+  document.getElementById('v3Detail').style.display = 'none';
+  document.getElementById('v3List').style.display = '';
+  render();
+}
+
+function ckIcon(st) { return { ok: '✓', ng: '⚠', next: '…', na: '−' }[st] || '?'; }
+
+function renderDetail() {
+  const r = curRow();
+  if (!r) { closeDetail(); return; }
+  const s = detailState(r);
+  document.getElementById('dNo').textContent = r.no;
+  const st = document.getElementById('dSt');
+  st.textContent = r.status; st.className = 'v3-st ' + (ST_CLASS[r.status] || '');
+  document.getElementById('dVendor').textContent = r.vendor;
+  const ym = r.date.slice(0, 7);
+  const same = ST.rows.filter(x => x.no !== r.no && x.vendor === r.vendor && x.date.slice(0, 7) === ym);
+  document.getElementById('dSame').innerHTML = same.length ? '同じ月の契約: ' + same.map(x =>
+    '<button class="v3-link" data-open="' + esc(x.no) + '">' + esc(x.no) + '</button>' + (x.prepay.text !== '—' ? ' (前金 ' + esc(x.prepay.text) + ')' : '')).join(' · ') : '';
+
+  const msgs = [];
+  if (!ST.company) msgs.push(['w', '自社 (乙) 設定 (' + A01_SP.companyPath + ') を読めません — 乙欄が空 · 承認できません']);
+  if (s.di.split) msgs.push(['w', '前金率が品目で違う (' + r.prepay.text + ') → 契約を分ける。COMPASS で契約を分けてから承認 (契約番号は COMPASS が正本 · ここでは作りません) — 下は分けた時の見本 ' + s.models.length + ' 枚']);
+  if (r.manual) msgs.push(['w', '宛先メールなし → 手動送付 (PDF のみ · FAX 等)']);
+  document.getElementById('dMsgs').innerHTML = msgs.map(m => '<div class="' + m[0] + '">' + esc(m[1]) + '</div>').join('');
+
+  // プレビュー (doc.js renderHtml · 白地)
+  document.getElementById('dPrev').innerHTML = s.models.map((mm, i) =>
+    (s.di.split ? '<div class="ptitle">見本 ' + (i + 1) + ' / ' + s.models.length + ' — 前金 ' + (mm.advance ? mm.advance.pct + '%' : 'なし') + ' · 契約番号 未定 (COMPASS)</div>' : '') +
+    D.renderHtml(mm)).join('');
+
+  // 前金
+  const adv = document.getElementById('dAdv');
+  const di = document.getElementById('dAdvDate');
+  if (!r.rules) {
+    document.getElementById('dAdvRule').textContent = '前金規則なし (prepay.json がありません)';
+    document.getElementById('dAdvGrid').style.display = 'none';
+    document.getElementById('dAdvPay').textContent = '';
+  } else if (!r.rule) {
+    document.getElementById('dAdvRule').textContent = r.vendor + ': 前金規則なし (前金なし)';
+    document.getElementById('dAdvGrid').style.display = 'none';
+    document.getElementById('dAdvPay').textContent = '';
+  } else {
+    document.getElementById('dAdvRule').textContent = r.vendor + ': ' + ruleText(r.rule);
+    document.getElementById('dAdvGrid').style.display = '';
+    document.getElementById('dAdvPct').innerHTML = esc(r.prepay.text.split(' ')[0]) +
+      ' <span class="v3-sub">(' + (s.di.split ? '品目別 → 契約を分ける' : '自動 · この契約の品目') + ')</span>';
+    document.getElementById('dAdvAmt').innerHTML = s.models.map(mm => mm.advance
+      ? '¥' + num(mm.advance.amount) + ' <span class="v3-sub">(= ' + num(mm.total) + ' × ' + mm.advance.pct + '%)</span>' : '—').join('<br>');
+    if (document.activeElement !== di) di.value = ST.advDate[r.no] || '';
+    const pm = s.models.map(mm => D.checkContractModel(mm).filter(w => w.code === 'PAY_PCT_MISMATCH' || w.code === 'PAY_PCT_UNKNOWN'));
+    const bad = [].concat.apply([], pm);
+    document.getElementById('dAdvPay').innerHTML = bad.length
+      ? '<span class="v3-ng">⚠ ' + esc(bad[0].msg) + '</span>'
+      : '<span class="v3-ok">✓ 支払条件の文言 (' + esc(s.models.map(mm => mm.paymentTerm).join(' / ')) + ') と前金率が一致</span>';
+  }
+  adv.style.display = '';
+
+  // 宛先
+  document.getElementById('dTo').innerHTML = r.toList.length
+    ? '<span>To</span><span>' + esc((r.to || '') + ' · ' + r.toList.join(', ')) + '</span>' +
+      '<span>CC</span><span>' + (r.ccList.length ? esc(r.ccList.join(', ')) : '—') + '</span>'
+    : '<span>To</span><span class="v3-ng">手動送付 / PDF のみ (FAX 等)</span>';
+
+  // 点検 7 + その他
+  document.getElementById('dChecks').innerHTML = s.checks.map(c =>
+    '<div class="v3-ck ' + c.state + '" data-ck="' + c.key + '"><span class="i">' + ckIcon(c.state) + '</span><span class="l">' + esc(c.label) +
+    (c.state === 'next' ? ' <b>(次の版)</b>' : '') + '<span class="m">' + esc(c.msg) + '</span></span></div>').join('');
+  document.getElementById('dOther').innerHTML = s.other.length ? '<div class="v3-sub" style="margin-top:4px">その他の点検</div>' + s.other.map(o =>
+    '<div class="v3-ck ' + (o.block ? 'ng' : 'na') + '" data-other="' + esc(o.code) + '"><span class="i">' + (o.block ? '⚠' : 'ⓘ') + '</span><span class="l">' + esc(o.msg) + '</span></div>').join('') : '';
+
+  // ボタン
+  const ap = document.getElementById('btnApprove');
+  ap.disabled = !s.canApprove || ST.busy;
+  document.getElementById('dWhy').textContent = s.canApprove ? '' : '承認できません: ' + s.why.join(' / ');
+  const hold = document.getElementById('btnHold');
+  hold.disabled = !ST.listReady || ST.busy || (r.log && L.isSentLike(r.log.status));
+  hold.title = ST.listReady ? '' : '送付記録リスト 作成待ち';
+  const pdf = document.getElementById('btnPdf');
+  const pdfWhy = s.di.split ? '契約を分けてから' : !ST.company ? '自社 (乙) 設定待ち' : !ST.images ? '社印・署名 画像 設定待ち (' + A01_SP.imagePath + ')' : '';
+  pdf.disabled = !!pdfWhy || ST.busy;
+  pdf.title = pdfWhy || 'Word (docx) をこの PC に保存 · PDF 変換・SharePoint 保存は次の版';
+}
+
+async function writeList(kind) {
+  const r = curRow(); if (!r || ST.busy) return;
+  const s = detailState(r);
+  if (kind === 'approve' && !s.canApprove) return;
+  const user = (LEENAI.user && (LEENAI.user.email || LEENAI.user.name)) || '';
+  const note = document.getElementById('dHoldNote').value;
+  ST.busy = true; renderDetail();
+  try {
+    const cfg = A01_SP.sendList;
+    const res = kind === 'approve'
+      ? await L.approveRow(LIST_IO, cfg, r, s.m, { user: user })
+      : await L.holdRow(LIST_IO, cfg, r, s.m, { note: note });
+    LEENAI.toast((kind === 'approve' ? '承認しました' : '保留にしました') + ' (' + res.fields.Title + ' · ' + (res.action === 'create' ? '新しい行' : '同じ行を更新') + ')', 'ok');
+    const no = r.no;
+    ST.busy = false;
+    await loadAll();
+    if (ST.rows.some(x => x.no === no)) openDetail(no);
+  } catch (e) {
+    ST.busy = false;
+    LEENAI.toast((e && (e.msg || e.message)) || String(e), 'warn');
+    renderDetail();
+  }
+}
+
+// docx@8.5.0 を必要な時だけ読む (sha256 固定)
+function loadDocxLib() {
+  if (window.docx) return Promise.resolve(window.docx);
+  return new Promise((ok, ng) => {
+    const sc = document.createElement('script');
+    sc.src = DOCX_LIB.src; sc.integrity = DOCX_LIB.integrity; sc.crossOrigin = 'anonymous';
+    sc.onload = () => window.docx ? ok(window.docx) : ng(new Error('docx ライブラリなし'));
+    sc.onerror = () => ng(new Error('docx ライブラリを読めません (sha256 不一致 または 通信)'));
+    document.head.appendChild(sc);
+  });
+}
+// 次の版の場所だけ (いまは何もしない · SharePoint・Graph 呼び出し 0)
+async function toPdf(docxBytes) { return { skipped: true, reason: 'PDF 変換は次の版' }; }
+async function save(pdfBytes, row) { return { skipped: true, reason: 'SharePoint 保存は次の版' }; }
+
+async function makeDocx() {
+  const r = curRow(); if (!r || ST.busy) return;
+  const s = detailState(r);
+  if (s.di.split || !ST.company || !ST.images) return;
+  ST.busy = true; renderDetail();
+  try {
+    const lib = await loadDocxLib();
+    const bytes = await D.toDocxBytes(s.m, ST.images, lib);
+    const blob = new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = r.no + '.docx';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    await toPdf(bytes); await save(null, r);
+    LEENAI.toast(r.no + '.docx を保存しました (PDF 変換・SharePoint 保存は次の版)', 'ok');
+  } catch (e) {
+    LEENAI.toast('PDF 作成できません: ' + ((e && (e.msg || e.message)) || e), 'warn');
+  } finally {
+    ST.busy = false; renderDetail();
+  }
 }
 
 async function startV3() {
@@ -321,9 +670,10 @@ async function startV3() {
 LEENAI.init({
   sys:     'A-01',
   name:    '営業支援ツール v3 (開発版)',
-  version: '3.0.0-dev.1',
+  version: '3.0.0-dev.2',
   date:    '2026-11-29',
-  desc:    '契約書・送付 一覧 (開発版 · COMPASS と購買先住所録を読むだけ)',
+  desc:    '契約書・送付 一覧 · 確認・承認 (開発版 · 送付記録リスト作成前は承認 OFF)',
+  graphScopes: A01_SP.sendList.siteId ? ['Sites.ReadWrite.All'] : [],   // リストができたら行の書き込み権限 (それまでは追加なし)
   onReady: startV3,
 });
 </script>

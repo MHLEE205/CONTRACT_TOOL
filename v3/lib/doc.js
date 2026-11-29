@@ -1,5 +1,5 @@
 /* ✦ Powered by LEENAI Automation System
- * CONTRACT_TOOL v3 — lib/doc.js v0.2 (A-01 R6 v0.1 · R7 v0.2 古着 문구 = 설계서 부록 D-3 · 2026-11-29)
+ * CONTRACT_TOOL v3 — lib/doc.js v0.3 (A-01 R6 v0.1 · R7 v0.2 古着 문구 = 설계서 부록 D-3 · R8 v0.3 품목 5행 이상 = 표 여백 줄임 (A4 1쪽) · 2026-11-29)
  *
  * 계약서 (売買契約書) 서류 부품:
  *   buildContractModel(input)        입력 → 문서 모델 (계산 · 문구 채우기)
@@ -19,7 +19,7 @@
 (function (root) {
   'use strict';
 
-  var VERSION = '0.2';
+  var VERSION = '0.3';
   var POWERED = '✦ Powered by LEENAI Automation System';
 
   // ── 고정 문구 (옛 판 근거: tool/index.html v2.0 Excel 양식 leftRows · bikoLines · rightRows
@@ -382,15 +382,19 @@
     var cAmt = CW - cNo - cNm - cQty - cCnt - cPrc - cCnd;
     var rowBd = { top: nob(), bottom: bd(BORDER, 2), left: nob(), right: nob() };
     var hdrBd = { top: bd(BLACK, 10), bottom: bd(DGRAY, 6), left: nob(), right: nob() };
+    // v0.3 (R8): 품목 5행 이상이면 표 칸 위아래 여백 · 쪽 위아래 여백 · 서명 그림을 줄여 A4 1쪽에 맞춤
+    //   (6행 + 前金 에서 ✦ 줄이 2쪽으로 넘쳤음 · Word 변환으로 확인) · 4행 이하는 v0.2 그대로
+    var dense = m.items.length >= 5, padY = dense ? 15 : 45, padT = dense ? 20 : 35, padH = dense ? 50 : 80;
+    var marginY = dense ? 450 : MARGIN, signH = dense ? 56 : 70, stampW = dense ? 56 : 68;
     function hC(t, w, a) {
       return new TableCell({ children: [pr([tx(t, { size: 15, bold: true })], { alignment: a || AlignmentType.CENTER })],
         width: { size: w, type: WidthType.DXA }, shading: { fill: LGRAY, type: ShadingType.CLEAR }, borders: hdrBd,
-        margins: { top: 80, bottom: 80, left: 100, right: 100 } });
+        margins: { top: padH, bottom: padH, left: 100, right: 100 } });
     }
     function dC(t, w, a, bg, c, bold) {
       return new TableCell({ children: [pr([tx(t, { size: 15, color: c || BLACK, bold: bold })], { alignment: a || AlignmentType.LEFT })],
         width: { size: w, type: WidthType.DXA }, shading: { fill: bg || WHITE, type: ShadingType.CLEAR }, borders: rowBd,
-        margins: { top: 45, bottom: 45, left: 100, right: 100 } });
+        margins: { top: padY, bottom: padY, left: 100, right: 100 } });
     }
     var itemRows = m.items.map(function (d, i) {
       var bg = i % 2 ? XLGRAY : WHITE;
@@ -424,7 +428,7 @@
       var cell = function (t, w, sz, c) {
         return new TableCell({ children: [pr([tx(t, { size: sz, color: dark ? WHITE : c, bold: dark })], { alignment: AlignmentType.RIGHT })],
           width: { size: w, type: WidthType.DXA }, shading: { fill: dark ? BLACK : 'FAFAFA', type: ShadingType.CLEAR },
-          borders: { top: nob(), bottom: bd(BORDER, 2), left: nob(), right: nob() }, margins: { top: 35, bottom: 35, left: 100, right: 100 } });
+          borders: { top: nob(), bottom: bd(BORDER, 2), left: nob(), right: nob() }, margins: { top: padT, bottom: padT, left: 100, right: 100 } });
       };
       return new TableRow({ children: [cell(lbl, tLW, 14, MGRAY), cell(val, tRW, dark ? 16 : 15, BLACK)] });
     }
@@ -468,8 +472,8 @@
         pr([tx(name, { size: 19, bold: true })], { spacing: { before: 40, after: 16 } })
       ].concat(hasSign ? [
         pr([tx(b.rep, { size: 14, color: DGRAY })], { spacing: { after: 20 } }),
-        pr([new ImageRun({ data: assets.sign, transformation: { width: 130, height: 70 } }),
-          new ImageRun({ data: assets.stamp, transformation: { width: 68, height: 68 } })], { alignment: AlignmentType.LEFT, spacing: { after: 10 } })
+        pr([new ImageRun({ data: assets.sign, transformation: { width: Math.round(130 * signH / 70), height: signH } }),
+          new ImageRun({ data: assets.stamp, transformation: { width: stampW, height: stampW } })], { alignment: AlignmentType.LEFT, spacing: { after: 10 } })
       ] : [ep(4)]).concat([ep(4)]), pW, { va: VerticalAlign.TOP });
     }
     children.push(tbl([pW, 160, pW], [new TableRow({ children: [
@@ -484,7 +488,7 @@
     return new lib.Document({
       creator: 'LEENAI CONTRACT_TOOL v3 doc.js v' + VERSION,
       title: '売買契約書 ' + m.contractNo,
-      sections: [{ properties: { page: { size: { width: PAGE_W, height: PAGE_H }, margin: { top: MARGIN, right: MARGIN, bottom: MARGIN, left: MARGIN } } }, children: children }]
+      sections: [{ properties: { page: { size: { width: PAGE_W, height: PAGE_H }, margin: { top: marginY, right: MARGIN, bottom: marginY, left: MARGIN } } }, children: children }]
     });
   }
 
