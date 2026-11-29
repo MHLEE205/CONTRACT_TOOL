@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<!-- CONTRACT_TOOL v3/ 使い方 · 3.0.0-rc.1 · 2026-11-29 · ④ 契約書・送付 の使い方 (社員向け) · ✦ Powered by LEENAI Automation System -->
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>使い方 — 営業支援ツール v3 ④ 契約書・送付</title>
+<style>
+:root{--bg:#0f1117;--frame:#161a23;--surface:#1c212c;--border:#2c3342;--text:#e8ecf3;--text2:#b5bdcc;--text3:#8f98ab;--accent:#5b9dff;--ok:#3ecf8e;--warn:#f5b941;}
+*{box-sizing:border-box;}
+body{margin:0;background:var(--bg);color:var(--text);font-family:"Yu Gothic UI","Meiryo",system-ui,sans-serif;font-size:15px;line-height:1.8;}
+header{background:var(--frame);border-bottom:1px solid var(--border);padding:16px 24px;display:flex;flex-wrap:wrap;gap:12px;align-items:baseline;}
+header h1{margin:0;font-size:20px;}
+header span{color:var(--text3);font-size:13px;}
+main{max-width:960px;margin:0 auto;padding:24px;display:flex;flex-direction:column;gap:20px;}
+nav.toc{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:12px 20px;font-size:14px;}
+nav.toc a{color:var(--accent);text-decoration:none;margin-right:14px;white-space:nowrap;}
+section{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:18px 22px;}
+section h2{margin:0 0 8px;font-size:17px;}
+section h3{margin:14px 0 4px;font-size:15px;color:var(--text2);}
+p{margin:6px 0;}
+ol,ul{margin:6px 0;padding-left:22px;}
+li{margin:2px 0;}
+table{border-collapse:collapse;width:100%;font-size:14px;margin:6px 0;}
+th,td{border:1px solid var(--border);padding:6px 10px;text-align:left;vertical-align:top;}
+th{background:var(--frame);white-space:nowrap;}
+.flow{display:flex;flex-wrap:wrap;gap:10px;align-items:stretch;}
+.flow div{flex:1 1 220px;background:var(--frame);border:1px solid var(--border);border-radius:8px;padding:12px 14px;}
+.flow b{display:block;font-size:15px;margin-bottom:4px;color:var(--accent);}
+.warn{border-color:var(--warn);}
+.warn h2{color:var(--warn);}
+.ok{color:var(--ok);}
+.ng{color:var(--warn);}
+a{color:var(--accent);}
+kbd{background:var(--frame);border:1px solid var(--border);border-radius:4px;padding:0 6px;font-family:inherit;font-size:13px;}
+footer{text-align:center;color:var(--text3);font-size:12px;padding:20px;}
+</style>
+</head>
+<body>
+<header>
+  <h1>使い方 — ④ 契約書・送付</h1>
+  <span>営業支援ツール v3 · 3.0.0-rc.1 (リリース候補) · 2026-11-29</span>
+</header>
+<main>
+
+<nav class="toc" aria-label="目次">
+  <a href="#flow">全体の流れ</a><a href="#list">① 一覧</a><a href="#detail">② 確認・承認</a><a href="#mail">③ メール確認・送付</a>
+  <a href="#prepay">前金</a><a href="#manual">手動送付</a><a href="#hold">保留</a><a href="#test">テスト送付</a><a href="#status">状態</a><a href="#trouble">困ったとき</a>
+</nav>
+
+<section id="flow">
+  <h2>全体の流れ (画面 3 つ)</h2>
+  <p>契約は COMPASS に登録したものを読むだけです。この画面で契約書を作り、確認して、業者へ送ります。</p>
+  <div class="flow">
+    <div><b>① 一覧</b>今月の契約が並びます。状態・前金・宛先・点検を見て、行の <kbd>確認 →</kbd> を押します。</div>
+    <div><b>② 確認・承認</b>契約書の見本を見て <kbd>PDF 作成</kbd> → 点検がすべて OK なら <kbd>承認する</kbd>。</div>
+    <div><b>③ メール確認・送付</b>承認済の契約が業者ごとに 1 通にまとまります。中身を見て <kbd>この 1 通を送付</kbd>。</div>
+  </div>
+  <p>送付したメールは、押した人 (ログインした人) のメールボックスから出ます。署名は決まった署名です。</p>
+</section>
+
+<section id="list">
+  <h2>① 一覧</h2>
+  <ul>
+    <li>上のボタンで状態ごとに絞り込めます (未送付 · 作成待ち · 作成済 · 承認済 · 保留 · 送付済 · 全て)。契約日の期間と業者名でも絞り込めます。</li>
+    <li><kbd>COMPASS から更新</kbd> = COMPASS をもう一度読みます。COMPASS で契約を直したら押してください。</li>
+    <li>「点検」欄の <span class="ng">⚠</span> はマウスを乗せると理由が全部見えます。</li>
+  </ul>
+  <h3>まとめて (行を選んで下のボタン · 一度に 20 件まで)</h3>
+  <table>
+    <tr><th>ボタン</th><th>すること</th></tr>
+    <tr><td><kbd>PDF 作成</kbd></td><td>選んだ行のうち「作成待ち」だけ PDF を作って保存します。前金の振込予定日が入っていない契約は飛ばします (② で入れてください)。</td></tr>
+    <tr><td><kbd>まとめて承認</kbd></td><td>選んだ行のうち点検に ⚠ (NG) がないものだけ承認します。NG のある行は飛ばして、理由を一覧の上に出します。</td></tr>
+    <tr><td><kbd>手動送付 (PDF のみ)</kbd></td><td>宛先メールのない業者の行だけ。<a href="#manual">手動送付</a> を見てください。</td></tr>
+    <tr><td><kbd>メール確認へ →</kbd></td><td>③ メール確認・送付 へ。</td></tr>
+  </table>
+</section>
+
+<section id="detail">
+  <h2>② 確認・承認</h2>
+  <ol>
+    <li>左の契約書見本 (A4) を見ます。品目 · 数量 · 単価 · 合計 · 支払条件 · 宛先を確認します。</li>
+    <li>前金のある業者は、右の「前金」に <b>振込予定日</b> を入れます (前金額は自動計算)。</li>
+    <li><kbd>PDF 作成</kbd> — PDF を SharePoint (古紙購買契約書/年-月/) に保存します。<b>同じ契約の PDF は上書きしません。</b></li>
+    <li>「送付前の点検」がすべて ✓ (または −) なら <kbd>承認する</kbd>。押せない時はボタンの下に理由が出ます。</li>
+  </ol>
+  <p>承認は「送ってよい」の印をつけるだけです。メールはまだ出ません。</p>
+  <p>COMPASS で契約を直した後は、点検「PDF 作成後に COMPASS の契約は変わっていない」が ⚠ になります。中身をもう一度確認してください。</p>
+</section>
+
+<section id="mail">
+  <h2>③ メール確認・送付</h2>
+  <ul>
+    <li>左 = 送るメールの一覧 (同じ業者 · 同じ宛先 = 1 通 · 添付 = 契約ごとの PDF)。右 = 差出人 · To · CC · 件名 · 添付 · 本文。</li>
+    <li>To = 購買先住所録の MAIL1、CC = MAIL2 以降 + 社内 CC。</li>
+    <li>前金のある契約は本文に「前金のご案内」(振込予定日 · 前金額) が入ります。</li>
+    <li><kbd>この 1 通を送付</kbd> → 確認の窓 → 送付。送付すると状態 = 送付済。<b>同じ契約はもう一度送れません</b> (二重送付なし)。</li>
+    <li>送付に失敗した時は 承認済 に戻ります。メッセージを見て、もう一度押してください。</li>
+  </ul>
+</section>
+
+<section id="prepay" class="warn">
+  <h2>前金</h2>
+  <ul>
+    <li>前金の率は業者 · 品目ごとの設定から自動で決まります。率を手で入れる欄はありません。</li>
+    <li>前金額 (税込) = 合計 (税込) × 前金率 (1 円未満切り捨て)。振込予定日は契約ごとに入れます。</li>
+    <li>支払条件の文言と前金率が合わない時は点検で ⚠ になり、承認できません。</li>
+  </ul>
+  <h3>前金率が混ざる契約は COMPASS で分けて登録</h3>
+  <p>1 つの契約に前金率の違う品目が入っていると (例: 90% の品目と 50% の品目)、② に「契約を分ける」と出て <b>承認できません</b>。
+     <b>COMPASS で前金率ごとに契約を分けて登録</b>してから、<kbd>COMPASS から更新</kbd> を押してください。契約番号は COMPASS が正本です (この画面では作りません)。
+     ② の見本は「分けたらこうなる」の参考です。</p>
+</section>
+
+<section id="manual">
+  <h2>手動送付 (PDF のみ)</h2>
+  <p>宛先メールのない業者 (住所録の MAIL1 が空 · FAX 等で送る業者) の契約です。一覧の宛先欄が「手動送付」になります。</p>
+  <ol>
+    <li>一覧で行を選んで <kbd>手動送付 (PDF のみ)</kbd>。</li>
+    <li>「メールは送りません。PDF を保存して送付済にします。」の窓で OK。</li>
+    <li>PDF が保存され、状態 = 送付済 (送付モード = 手動 · 送付者 = 押した人) になります。</li>
+    <li>保存した PDF (古紙購買契約書/年-月/契約番号.pdf) を FAX 等で業者へ送ってください。</li>
+  </ol>
+  <p>点検に ⚠ がある契約 (振込予定日なし · COMPASS が変わった 等) は飛ばします。</p>
+</section>
+
+<section id="hold">
+  <h2>保留</h2>
+  <p>今は送らない契約は、② または ③ で <b>理由</b> を入れて <kbd>保留</kbd>。状態 = 保留。直したら ② でもう一度承認できます。</p>
+</section>
+
+<section id="test">
+  <h2>テスト送付 (自分宛)</h2>
+  <p>③ の右下 <kbd>テスト送付 (自分宛)</kbd> = 同じメールを <b>自分だけ</b> に 1 通送ります (CC なし · 件名の頭に [test] · 本文の上に本来の宛先)。
+     状態は変わりません。初めて使う時や、文面を確かめたい時に使ってください。</p>
+</section>
+
+<section id="status">
+  <h2>状態</h2>
+  <table>
+    <tr><th>状態</th><th>意味</th></tr>
+    <tr><td>作成待ち</td><td>まだ何もしていない契約</td></tr>
+    <tr><td>作成済</td><td>PDF を保存した</td></tr>
+    <tr><td>承認済</td><td>送ってよい (③ に出る)</td></tr>
+    <tr><td>保留</td><td>今は送らない (理由あり)</td></tr>
+    <tr><td>送付中</td><td>送付の途中。ふつうはすぐ 送付済 になります</td></tr>
+    <tr><td>送付済</td><td>送った (メール または 手動)</td></tr>
+  </table>
+</section>
+
+<section id="trouble" class="warn">
+  <h2>困ったとき</h2>
+  <ul>
+    <li><b>「送付中 のまま止まっている契約」と黄色の表示</b> — メールは出たのに記録が途中で止まった可能性があります。自分の「送信済みアイテム」を見て、担当者 (システム) に連絡してください。この画面からは直せません。</li>
+    <li><b>ボタンが押せない</b> — ボタンにマウスを乗せると理由が出ます。「送付記録リスト 作成待ち」の間は 承認 · PDF 保存 · 送付 はできません。</li>
+    <li><b>宛先 · 支払条件が違う</b> — 購買先住所録を直して <kbd>COMPASS から更新</kbd>。</li>
+    <li><b>契約の中身が違う</b> — COMPASS で直して <kbd>COMPASS から更新</kbd>。送付済の契約を直す (Revise) のは次の版です。</li>
+  </ul>
+</section>
+
+</main>
+<footer>営業支援ツール v3 · ④ 契約書・送付 · 使い方 3.0.0-rc.1<br>✦ Powered by LEENAI Automation System</footer>
+</body>
+</html>

@@ -1,5 +1,5 @@
 /* ✦ Powered by LEENAI Automation System
- * CONTRACT_TOOL v3 — lib/list.js v0.3 (A-01 R7 v0.1 · R8 v0.2 · R9 v0.3 · 2026-11-29) — ④ 契約書・送付 ① 一覧 · ② 確認・承認 의 데이터 부품
+ * CONTRACT_TOOL v3 — lib/list.js v0.4 (A-01 R7 v0.1 · R8 v0.2 · R9 v0.3 · R10 v0.4 · 2026-11-29) — ④ 契約書・送付 ① 一覧 · ② 確認・承認 의 데이터 부품
  *
  *   parseAddressBook(aoa)            購買先住所録 「Address」 시트 (2차원 배열) → 업체 목록 [{id, name, code, ryakugo, title, person, pay, to[], cc[]}]
  *   matchAddress(packer, book)       COMPASS 업체 → 住所録 행 (PA_ID → 코드 → 이름 순)
@@ -12,6 +12,8 @@
  *                                    io = {get(url), post(url, body), patch(url, body)} (호출하는 쪽이 넘김 · 시험은 가짜) · cfg = {siteId, listName}
  *   recordPdf(io, cfg, row, model, o) (v0.3) 저장한 PDF 의 pdf_path · pdf_sha256 기록 — 행이 있으면 그 두 칸만 고침 (상태 그대로) ·
  *                                    없으면 새 행 (作成済) · 送付中/送付済 은 막음
+ *   manualSendRow(io, cfg, row, model, o) (v0.4) 手動送付 (PDF のみ · 메일 0) — 送付済 · mode 手動 · sent_by · sent_at · note ·
+ *                                    送付中/送付済 은 막음
  *
  * 원칙:
  *  - 이 파일 안에 fetch 0 · 실제 업체 값 0 (값은 모두 호출하는 쪽이 넘김 · 리스트 쓰기도 io 로만)
@@ -23,7 +25,7 @@
 (function (root) {
   'use strict';
 
-  var VERSION = '0.3';
+  var VERSION = '0.4';
   var STATUS = ['作成待ち', '作成済', '承認済', '保留', '送付中', '送付済', '送付失敗'];
 
   function str(v) { return v == null ? '' : String(v).trim(); }
@@ -429,11 +431,40 @@
     });
   }
 
+  /**
+   * manualSendRow(io, cfg, row, m, o) — (v0.4) 手動送付 (PDF のみ · メール 0)
+   * o = {user, at, path, sha256, note} — PDF は呼ぶ側が保存済 (pdf_path · pdf_sha256 は記録と同じ値)
+   * 같은 Title 행을 다시 읽음 → 送付中/送付済 이면 멈춤 (二重送付なし) → status 送付済 · mode 手動 · sent_by · sent_at · note
+   */
+  function manualSendRow(io, cfg, row, m, o) {
+    o = o || {};
+    if (!cfg || !cfg.siteId) return Promise.reject({ code: 'LIST_NOT_READY', msg: '送付記録リスト 作成待ち' });
+    if (!row || !row.no || !m) return Promise.reject({ code: 'NO_ROW', msg: '契約がありません' });
+    if (!str(o.user)) return Promise.reject({ code: 'NO_USER', msg: 'ログインした人が分かりません' });
+    if (!str(o.path) || !/^[0-9a-f]{64}$/.test(str(o.sha256))) return Promise.reject({ code: 'NO_PDF', msg: 'PDF の場所・ハッシュがない' });
+    var fields = buildSendFields(row, m, { status: '送付済', note: str(o.note) || '手動送付 (PDF のみ)' });
+    fields.pdf_path = str(o.path);
+    fields.pdf_sha256 = str(o.sha256);
+    fields.sent_by = str(o.user);
+    fields.sent_at = o.at || nowIso();
+    fields.mode = '手動';
+    return findByTitle(io, cfg, fields.Title).then(function (cur) {
+      if (cur) {
+        var st = str((cur.fields || {}).status);
+        if (isSentLike(st)) throw { code: 'ALREADY_SENT', msg: fields.Title + ' は ' + st + ' — もう一度は送付済にしません' };
+        return Promise.resolve(io.patch(listBase(cfg) + '/' + encodeURIComponent(cur.id) + '/fields', fields))
+          .then(function () { return { action: 'update', itemId: String(cur.id), fields: fields }; });
+      }
+      return Promise.resolve(io.post(listBase(cfg), { fields: fields }))
+        .then(function (r) { return { action: 'create', itemId: String((r && r.id) || ''), fields: fields }; });
+    });
+  }
+
   var API = {
     VERSION: VERSION, STATUS: STATUS,
     parseAddressBook: parseAddressBook, matchAddress: matchAddress, matchPrepay: matchPrepay,
     buildListRows: buildListRows, normPay: normPay, sendIndex: sendIndex,
-    sendChecks: sendChecks, buildSendFields: buildSendFields, approveRow: approveRow, holdRow: holdRow, isSentLike: isSentLike, recordPdf: recordPdf
+    sendChecks: sendChecks, buildSendFields: buildSendFields, approveRow: approveRow, holdRow: holdRow, isSentLike: isSentLike, recordPdf: recordPdf, manualSendRow: manualSendRow
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   if (root) root.LEENAI_LIST = API;
