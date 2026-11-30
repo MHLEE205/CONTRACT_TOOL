@@ -55,7 +55,7 @@
         "cc": []
       },
       "expect": [
-        { "contractNo": "LR-TEST-2611B1", "totalQty": "250,010", "totalCount": 10, "subtotal": "4,511,371", "tax": "451,137", "total": "4,962,508", "advancePct": null, "advanceAmount": null, "ports": ["東京", "横浜", "名古屋"], "warn": [], "notes": ["QTY_ROUNDED"] }
+        { "contractNo": "LR-TEST-2611B1", "totalQty": "250,010", "totalCount": 10, "subtotal": "4,511,371", "tax": "451,137", "total": "4,962,508", "advancePct": null, "advanceAmount": null, "ports": ["東京", "横浜", "名古屋"], "warn": ["PRICE_DECIMALS", "PRICE_DECIMALS"], "notes": ["QTY_ROUNDED"] }
       ]
     },
     {

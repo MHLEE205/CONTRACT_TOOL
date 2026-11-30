@@ -1,5 +1,5 @@
 /* ✦ Powered by LEENAI Automation System
- * CONTRACT_TOOL v3 — test/doc.test.js v0.3 (A-01 R6 · R25 ③④ 시험 2 · R31 디자인 A 시험 6) — lib/doc.js 시험 (의존 없음)
+ * CONTRACT_TOOL v3 — test/doc.test.js v0.4 (A-01 R6 · R25 ③④ 시험 2 · R31 디자인 A 시험 6 · R32 単価 · 前金 한 줄 · 서명 아래 시험 5) — lib/doc.js 시험 (의존 없음)
  * 브라우저: doc_test.html 이 runDocTests(LEENAI_DOC, fixtures) 를 부름 (node 가 이 PC 에 없어 Playwright 로 돌림)
  * node:    node doc.test.js  (fixtures/contracts_r6.json 을 읽음 · node 있을 때)
  */
@@ -23,6 +23,7 @@
     }
     function n(v) { return v == null ? null : Number(String(v).replace(/,/g, '')); }   // 기대값 '12,647,500' → 숫자
     function codes(ws) { return ws.map(function (w) { return w.code; }); }
+    function codesNP(ws) { return codes(ws).filter(function (c) { return c !== 'PRICE_DECIMALS'; }); }   // R32: 가명 c2 単価 18.75 · 12.15 경고 빼고 봄
 
     // 케이스 → 계약 입력 목록 (① 은 率 별로 나눔)
     function inputsOf(c) {
@@ -129,13 +130,15 @@
       eq(v.conditions.map(function (c) { return c.label; }), ['納入条件', '梱包', '出荷期限', '支払条件', '向け先'], '조건 칸');
       eq(D._jdate('2026/01/05'), '2026年1月5日', 'jdate');
     });
-    t('R31 前金 = 支払条件 아래 前金 줄 (문구 · 계산 그대로)', function () {
+    t('R31 · R32 前金 = 支払条件 아래 前金 줄 1개 (금액 한 번 · 문구 · 계산 그대로)', function () {
       var m = D.buildContractModel(inpOf(1, true)), v = D._viewA(m);
       var pay = v.conditions.filter(function (c) { return c.label === '支払条件'; })[0];
-      eq(pay.adv[0], m.advance.line, '前金 줄');
-      eq(pay.adv[1], '前金 90％（税込）：¥' + m.advance.amount.toLocaleString('ja-JP'), '前金 % 줄');
+      eq(pay.adv, [m.advance.line], '前金 줄 1개');
       var h = D.renderHtml(m);
       if (h.indexOf('class="ln-adv"') < 0 || h.indexOf(esc0(m.advance.line)) < 0) throw new Error('미리보기 前金 줄 없음');
+      eq((h.match(/ln-adv/g) || []).length, 1, '미리보기 前金 줄 수');
+      eq(h.split(m.advance.amount.toLocaleString('ja-JP')).length - 1, 1, '미리보기 前金 금액 나오는 수');
+      if (h.indexOf('％（税込）：') >= 0) throw new Error('옛 「前金 NN％（税込）：」 줄 남음');
       eq(D._viewA(D.buildContractModel(inpOf(1))).conditions[3].adv, null, '前金 없으면 줄 없음');
     });
     t('R31 미리보기 = viewA 글자 전부 · 그림 3 (없으면 회색 자리 3)', function () {
@@ -167,6 +170,27 @@
       eq([base.items.length, d3, d3a, d6, D._viewA(D.buildContractModel(one)).dense], [3, false, true, true, false], 'dense');
     });
 
+    // R32 — 単価 소수 첫째 자리 (D-16) · 표시만 · 계산 변경 0
+    t('R32 単価 표기 28 → ¥28.0 · 29.4 → ¥29.4 · 34.5 → ¥34.5 · 29.45 → ¥29.45 (반올림 0)', function () {
+      eq([D.priceText(28), D.priceText(29.4), D.priceText(34.5), D.priceText(29.45), D.priceText('43'), D.priceText(0.1 + 0.2)],
+        ['¥28.0', '¥29.4', '¥34.5', '¥29.45', '¥43.0', '¥0.3'], 'priceText');
+    });
+    t('R32 viewA · 미리보기 単価 칸 = priceText', function () {
+      var x = inpOf(1); x.items[0].price = 28; x.items[1].price = 29.4;
+      var m = D.buildContractModel(x), v = D._viewA(m), h = D.renderHtml(m);
+      eq(v.rows.map(function (r) { return r[4]; }), m.items.map(function (d) { return D.priceText(d.price); }), '単価 칸');
+      eq([v.rows[0][4], v.rows[1][4]], ['¥28.0', '¥29.4'], '単価 칸 값');
+      if (h.indexOf('>¥28.0<') < 0) throw new Error('미리보기 ¥28.0 없음');
+    });
+    t('R32 単価 29.45 → PRICE_DECIMALS 경고 (금액 계산 그대로)', function () {
+      var x = inpOf(1); x.items[0].price = 29.45; x.items[1].price = 28; x.items[2].price = 29.4;
+      var m = D.buildContractModel(x), w = D.checkContractModel(m);
+      eq(codes(w).filter(function (c) { return c === 'PRICE_DECIMALS'; }).length, 1, 'PRICE_DECIMALS 수');
+      if (w[codes(w).indexOf('PRICE_DECIMALS')].msg.indexOf('1行目') !== 0) throw new Error('행 번호 없음');
+      eq(m.items[0].amount, D._lineAmount(m.items[0].qtyKg, 29.45), '금액 = lineAmount 그대로');
+      eq(D._viewA(m).rows[0][4], '¥29.45', '표시 반올림 0');
+    });
+
     // 경계 시험
     t('빈 입력 → MODEL_INVALID · NO_ITEMS · ZERO_TOTAL · NO_TO', function () {
       var w = codes(D.checkContractModel(D.buildContractModel({})));
@@ -174,11 +198,11 @@
     });
     t('前金 없는데 문구에 前金 % → PAY_PCT_MISMATCH', function () {
       var inp = JSON.parse(JSON.stringify(fx.cases[1].input)); inp.buyer = fx.buyer; inp.paymentTerm = '50%前金、50%翌月末払い';
-      eq(codes(D.checkContractModel(D.buildContractModel(inp))), ['PAY_PCT_MISMATCH'], '경고');
+      eq(codesNP(D.checkContractModel(D.buildContractModel(inp))), ['PAY_PCT_MISMATCH'], '경고');
     });
     t('前金 있는데 문구에 % 없음 → PAY_PCT_UNKNOWN', function () {
       var inp = JSON.parse(JSON.stringify(fx.cases[1].input)); inp.buyer = fx.buyer; inp.advance = { rate: 0.9, date: '2026-11-11' };
-      eq(codes(D.checkContractModel(D.buildContractModel(inp))), ['PAY_PCT_UNKNOWN'], '경고');
+      eq(codesNP(D.checkContractModel(D.buildContractModel(inp))), ['PAY_PCT_UNKNOWN'], '경고');
     });
     t('率 0.9 = 90', function () {
       var inp = JSON.parse(JSON.stringify(fx.cases[1].input)); inp.buyer = fx.buyer; inp.advance = { rate: 0.9, date: '2026-11-11' };

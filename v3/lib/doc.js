@@ -1,9 +1,10 @@
 /* ✦ Powered by LEENAI Automation System
- * CONTRACT_TOOL v3 — lib/doc.js v0.5 (A-01 R6 v0.1 · R7 v0.2 古着 문구 = 설계서 부록 D-3 · R8 v0.3 품목 5행 이상 = 표 여백 줄임 (A4 1쪽) · R25 v0.4 D-12 ③ 고정 문구 ％ 전각 하나로 · ④ 備考 ４ 두 줄 · R31 v0.5 디자인 A (端正) = PDF · 미리보기 같은 배치 (형님 결정 11-30) · 2026-11-30)
+ * CONTRACT_TOOL v3 — lib/doc.js v0.6 (A-01 R6 v0.1 · R7 v0.2 古着 문구 = 설계서 부록 D-3 · R8 v0.3 품목 5행 이상 = 표 여백 줄임 (A4 1쪽) · R25 v0.4 D-12 ③ 고정 문구 ％ 전각 하나로 · ④ 備考 ４ 두 줄 · R31 v0.5 디자인 A (端正) = PDF · 미리보기 같은 배치 (형님 결정 11-30) · R32 v0.6 単価 소수 첫째 자리 표기 (D-16) · PDF 서명란 쪽 아래 · 前金 금액 한 줄 · 2026-11-30)
  *
  * 계약서 (売買契約書) 서류 부품:
  *   buildContractModel(input)        입력 → 문서 모델 (계산 · 문구 채우기)
- *   checkContractModel(model)        모델 → 경고 목록 [{code, msg}]
+ *   checkContractModel(model)        모델 → 경고 목록 [{code, msg}] (R32 PRICE_DECIMALS = 単価 소수 둘째 자리 이하 · 承認 막지 않음)
+ *   priceText(price)                 単価 표시 ¥28.0 · ¥34.5 (소수 첫째 자리 · 반올림 0 · R32 D-16)
  *   splitByAdvance(input, numbers)   前金率 이 다른 품목 → 계약 여러 장 (KP1 / KP2 꼴)
  *   renderHtml(model, assets?)       화면 미리보기 HTML (디자인 A · 로고 · 서명 · 도장 · 흰 바탕 고정)
  *   renderDocx(model, assets, lib)   Word (docx@8.5.0 · 디자인 A · renderHtml 과 같은 viewA 칸) → docx.Document
@@ -19,7 +20,7 @@
 (function (root) {
   'use strict';
 
-  var VERSION = '0.5';
+  var VERSION = '0.6';
   var POWERED = '✦ Powered by LEENAI Automation System';
 
   // ── 고정 문구 (옛 판 근거: tool/index.html v2.0 Excel 양식 leftRows · bikoLines · rightRows
@@ -76,6 +77,14 @@
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
     });
+  }
+  // 単価 소수 둘째 자리 이하가 있나 (부동소수 오차 1e-6 무시)
+  function priceMore1(p) { var t = num(p) * 10; return Math.abs(t - Math.round(t)) > 1e-6; }
+  // 単価 표시 = 무조건 소수 첫째 자리 (R32 · 형님 결정 D-16) — 28 → ¥28.0 · 34.5 → ¥34.5
+  //   둘째 자리 이하 (29.45) 는 반올림하지 않고 그대로 보임 (¥29.45) + checkContractModel PRICE_DECIMALS 경고 · 계산 (lineAmount) 변경 0
+  function priceText(p) {
+    var n = num(p);
+    return '¥' + (priceMore1(n) ? String(n) : n.toFixed(1));
   }
   // 소수 단가 × 정수 kg 의 부동소수 오차 막기: 단가를 1/1000 정수로
   function lineAmount(qtyKg, price) {
@@ -205,6 +214,7 @@
     if (!m.to || !m.to.length) w.push({ code: 'NO_TO', msg: '宛先 (To) がありません' });
     (m.items || []).forEach(function (d) {
       if (!d.port) w.push({ code: 'NO_PORT', msg: d.no + '行目 港がありません' });
+      if (priceMore1(d.price)) w.push({ code: 'PRICE_DECIMALS', msg: d.no + '行目 単価 ' + String(d.price) + ' に小数第2位以下があります (四捨五入しません・確認してください)' });
     });
     var p = payPct(m.paymentTerm);
     if (m.advance) {
@@ -268,7 +278,7 @@
     var b = m.buyer || {}, s = m.seller || {};
     var adv = m.advance;
     return {
-      // 줄 수 많음 = 줄 간격만 줄임 (R8 dense 방식) — 품목 5행 이상 · 또는 前金 줄 (2줄) 이 붙어 품목 + 2 ≥ 5
+      // 줄 수 많음 = 줄 간격만 줄임 (R8 dense 방식) — 품목 5행 이상 · 또는 前金 이 붙어 품목 + 2 ≥ 5 (R32 前金 줄 1개가 됐지만 규칙은 R31 그대로 · 1쪽 확인된 값)
       dense: (m.items || []).length + (adv ? 2 : 0) + (m.tokki ? 2 : 0) >= 5,
       head: [['契約番号', m.contractNo, 'ln-no'], ['契約日', jdate(m.contractDate), ''], ['Revise', m.reviseDate ? jdate(m.reviseDate) : '—', '']],
       title: '売買契約書',
@@ -282,7 +292,7 @@
       amountLabel: '契約金額（税込）',
       amount: yen(m.total) + ' −',
       rows: m.items.map(function (d) {
-        return [String(d.no), d.name, comma(d.qtyKg), comma(d.count) + '本', '¥' + d.price, d.condition, comma(d.amount)];
+        return [String(d.no), d.name, comma(d.qtyKg), comma(d.count) + '本', priceText(d.price), d.condition, comma(d.amount)];
       }),
       sum: ['', '合計', comma(m.totalQty), comma(m.totalCount) + '本', '', '', comma(m.subtotal)],
       totals: [['税抜金額', yen(m.subtotal)], ['消費税（10％）', yen(m.tax)], ['税込金額', yen(m.total)]],
@@ -291,7 +301,7 @@
         return {
           label: lbl,
           value: lbl === '出荷期限' ? jdate(c[1]) : String(c[1] || ''),
-          adv: lbl === '支払条件' && adv ? [adv.line, '前金 ' + adv.pct + '％（税込）：' + yen(adv.amount)] : null
+          adv: lbl === '支払条件' && adv ? [adv.line] : null          // R32 前金 금액 = adv.line 한 줄만 (率 은 支払条件 문구에 있음)
         };
       }),
       biko: m.biko.slice(),
@@ -333,7 +343,7 @@
     return Math.round(h * (sz ? sz.w / sz.h : ratio));
   }
 
-  /** renderHtml(model, assets?) v0.5 — 디자인 A · assets = {logo, sign, stamp} (Uint8Array / URL · 없으면 회색 자리) · 흰 바탕 고정 */
+  /** renderHtml(model, assets?) v0.6 — 디자인 A · assets = {logo, sign, stamp} (Uint8Array / URL · 없으면 회색 자리) · 흰 바탕 고정 */
   function renderHtml(m, assets) {
     assets = assets || {};
     var v = viewA(m), A = '#' + DA.accent, py = v.dense ? 4 : 7;
@@ -363,7 +373,7 @@
     }).join('');
     var cond = v.conditions.map(function (c) {
       return '<span style="color:#' + DA.sub + '">' + esc(c.label) + '</span><span>' + esc(c.value) +
-        (c.adv ? '<br><span class="ln-adv">' + esc(c.adv[0]) + '</span><br>' + esc(c.adv[1]) : '') + '</span>';
+        (c.adv ? '<br><span class="ln-adv">' + esc(c.adv[0]) + '</span>' : '') + '</span>';
     }).join('');
     function colHead(t) { return '<div style="font-weight:700;color:' + A + ';border-bottom:1px solid ' + A + ';padding-bottom:2px;margin-bottom:5px">' + t + '</div>'; }
     var logoW = imgW(assets.logo, 38, 311 / 81), signW = imgW(assets.sign, 54, 816 / 435);
@@ -413,7 +423,7 @@
   }
 
   /**
-   * renderDocx(model, assets, lib) v0.5 — 디자인 A (renderHtml 과 같은 viewA 칸) · docx@8.5.0
+   * renderDocx(model, assets, lib) v0.6 — 디자인 A (renderHtml 과 같은 viewA 칸) · docx@8.5.0
    * assets = {logo, sign, stamp} (Uint8Array · 레포 밖에서 읽음) · lib = window.docx
    */
   function renderDocx(m, assets, lib) {
@@ -463,6 +473,7 @@
         margins: { top: mg[0] * PX, right: mg[1] * PX, bottom: mg[2] * PX, left: mg[3] * PX } };
       if (o.bg) c.shading = { fill: o.bg, type: ShadingType.CLEAR, color: 'auto' };
       if (o.rowSpan) c.rowSpan = o.rowSpan;
+      if (o.colSpan) c.columnSpan = o.colSpan;
       return new TableCell(c);
     }
     function tbl(cw, rows, o) {
@@ -471,6 +482,7 @@
       var t = { width: { size: w, type: WidthType.DXA }, columnWidths: cw, rows: rows, borders: o.borders || NOB };
       if (lib.TableLayoutType) t.layout = lib.TableLayoutType.FIXED;
       if (o.indent) t.indent = { size: o.indent, type: WidthType.DXA };
+      if (o.float) t.float = o.float;
       return new Table(t);
     }
     var children = [];
@@ -553,7 +565,7 @@
     children.push(tbl([kL, kR], v.conditions.map(function (c, i) {
       var b = { top: i === 0 ? bd(C.rule, 6) : nob(), bottom: nob(), left: nob(), right: nob() };
       var val = [pr([tx(c.value)])];
-      if (c.adv) val.push(pr([tx(c.adv[0])]), pr([tx(c.adv[1])]));
+      if (c.adv) val.push(pr([tx(c.adv[0])]));
       return new TableRow({ children: [
         cell([pr([tx(c.label, { color: C.sub })])], kL, { borders: b, mar: [i === 0 ? k1 : 0, 0, kB, 0] }),
         cell(val, kR, { borders: b, mar: [i === 0 ? k1 : 0, 0, kB, 0] })
@@ -576,7 +588,9 @@
       cell([colHead('特記事項')].concat(v.tokki.map(function (t) { return smallLines(t, C.ink, dense ? 1.45 : 1.55); })), bR)
     ] })]));
 
-    // 10. 서명 — 甲 (사명 · 署名 · 印) / 乙 (사명 代表取締役 이름 · 서명 · 도장 그림)
+    // 10. 서명 + 11. ✦ — R32: 쪽 아래에 붙임 (미리보기 margin-top:auto 와 같게)
+    //   Word 에는 「아래 붙이기」 가 없음 → 떠 있는 표 (w:tblpPr · vertAnchor=margin · tblpYSpec=bottom) = 표 아래 끝이 아래 여백 선에 붙음
+    //   본문이 길어 겹치면 Word 가 본문을 표 위로 비켜 감 (tblOverlap=never · 위 간격 topFromText) → 1쪽 넘는지는 시험 (r32_check) 이 셈
     var sH = dense ? 46 : 54, stH = dense ? 52 : 60, sW = imgW(assets.sign, sH, 816 / 435);
     var TOPB = { top: bd(C.ink, 6), bottom: nob(), left: nob(), right: nob() };
     var iL = Math.round(pW * 0.6), iR = pW - iL;
@@ -584,18 +598,26 @@
       cell([pr([tx('署名', { px: 11, color: C.sub })], { px: 11 })], iL, { va: VerticalAlign.BOTTOM }),
       cell([pr([tx('㊞', { px: 40, color: C.ph })], { px: 40, lh: 1.1, align: AlignmentType.RIGHT })], iR, { va: VerticalAlign.BOTTOM })
     ] })]);
-    children.push(gap(dense ? 10 : 18));
-    children.push(tbl([pW, pG, pW2], [new TableRow({ children: [
-      cell([pr([tx(v.sign[0].label, { px: 11, color: C.sub })], { px: 11 }), pr([tx(v.sign[0].name, { bold: true })], { before: 2 }),
-        gap(dense ? 4 : 10), inner, gap(1)], pW, { borders: TOPB, mar: [6, 0, 0, 0] }),
-      cell([pr([tx('')])], pG),
-      cell([pr([tx(v.sign[1].label, { px: 11, color: C.sub })], { px: 11 }), pr([tx(v.sign[1].name, { bold: true })], { before: 2 }),
-        pr([new ImageRun({ data: assets.sign, transformation: { width: sW, height: sH } }), tx('　', { px: 6 }),
-          new ImageRun({ data: assets.stamp, transformation: { width: stH, height: stH } })], { img: true, before: 2 })], pW2, { borders: TOPB, mar: [6, 0, 0, 0] })
-    ] })]));
-
-    // 11. ✦
-    children.push(pr([tx(POWERED, { px: 10, color: C.foot })], { px: 10, align: AlignmentType.RIGHT, before: dense ? 6 : 10 }));
+    var FLOAT = {
+      horizontalAnchor: (lib.TableAnchorType || {}).MARGIN || 'margin', relativeHorizontalPosition: (lib.RelativeHorizontalPosition || {}).LEFT || 'left',
+      verticalAnchor: (lib.TableAnchorType || {}).MARGIN || 'margin', relativeVerticalPosition: (lib.RelativeVerticalPosition || {}).BOTTOM || 'bottom',
+      topFromText: Math.round((dense ? 10 : 18) * PX), bottomFromText: 0, leftFromText: 0, rightFromText: 0,
+      overlap: (lib.OverlapType || {}).NEVER || 'never'
+    };
+    children.push(tbl([pW, pG, pW2], [
+      new TableRow({ children: [
+        cell([pr([tx(v.sign[0].label, { px: 11, color: C.sub })], { px: 11 }), pr([tx(v.sign[0].name, { bold: true })], { before: 2 }),
+          gap(dense ? 4 : 10), inner, gap(1)], pW, { borders: TOPB, mar: [6, 0, 0, 0] }),
+        cell([pr([tx('')])], pG),
+        cell([pr([tx(v.sign[1].label, { px: 11, color: C.sub })], { px: 11 }), pr([tx(v.sign[1].name, { bold: true })], { before: 2 }),
+          pr([new ImageRun({ data: assets.sign, transformation: { width: sW, height: sH } }), tx('　', { px: 6 }),
+            new ImageRun({ data: assets.stamp, transformation: { width: stH, height: stH } })], { img: true, before: 2 })], pW2, { borders: TOPB, mar: [6, 0, 0, 0] })
+      ] }),
+      new TableRow({ children: [
+        cell([pr([tx(POWERED, { px: 10, color: C.foot })], { px: 10, align: AlignmentType.RIGHT, before: dense ? 6 : 10 })], CW, { colSpan: 3 })
+      ] })
+    ], { float: FLOAT }));
+    children.push(pr([tx('', { px: 2 })], { px: 1, lh: 1 }));     // 떠 있는 표가 붙는 마지막 단락 (높이 1px)
 
     return new lib.Document({
       creator: 'LEENAI CONTRACT_TOOL v3 doc.js v' + VERSION,
@@ -617,6 +639,7 @@
     VERSION: VERSION, POWERED: POWERED, TEXT: TEXT,
     buildContractModel: buildContractModel, checkContractModel: checkContractModel,
     splitByAdvance: splitByAdvance, renderHtml: renderHtml, renderDocx: renderDocx, toDocxBytes: toDocxBytes,
+    priceText: priceText,
     _payPct: payPct, _lineAmount: lineAmount, _viewA: viewA, _jdate: jdate
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
