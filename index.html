@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- CONTRACT_TOOL v2.0.7 · 2026-11-30 · ✦ Powered by LEENAI Automation System -->
+<!-- CONTRACT_TOOL v2.0.8 · 2026-11-30 · ✦ Powered by LEENAI Automation System -->
 <html lang="ja" data-theme="dark">
 <head>
 <meta charset="UTF-8">
@@ -319,7 +319,7 @@ async function startTool() {
 LEENAI.init({
   sys:     'A-01',
   name:    '契約入力アシスタント',
-  version: '2.0.7',
+  version: '2.0.8',
   date:    '2026-11-30',
   desc:    'Dataverse連携で購買契約書を自動作成します',
   onReady: startTool,
@@ -611,6 +611,8 @@ async function loadRevise() {
         remark: '', amount: Math.floor(qty * price)
       };
     });
+    // v2.0.8: 読み込み時は 入力中 の 品目 を捨てる (変更元 の 品目 と二重にならないように)
+    S.currentDetail = null;
     S.contractNo = S.reviseNo;
     S.reviseDate = today();
     hideLoading();
