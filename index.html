@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- CONTRACT_TOOL v2.0.6 · 2026-11-30 · ✦ Powered by LEENAI Automation System -->
+<!-- CONTRACT_TOOL v2.0.7 · 2026-11-30 · ✦ Powered by LEENAI Automation System -->
 <html lang="ja" data-theme="dark">
 <head>
 <meta charset="UTF-8">
@@ -319,7 +319,7 @@ async function startTool() {
 LEENAI.init({
   sys:     'A-01',
   name:    '契約入力アシスタント',
-  version: '2.0.6',
+  version: '2.0.7',
   date:    '2026-11-30',
   desc:    'Dataverse連携で購買契約書を自動作成します',
   onReady: startTool,
@@ -1003,7 +1003,8 @@ function renderStep12_DetailConfirm() {
 
 function removeDetail(i) { S.details.splice(i,1); renderStep(); }
 // v2.0.6: 品目確認 から 戻る と、最後に入れた品目を 条件 の入力に戻す (入力値そのまま · 次へ で入れ直すので二重登録しない)
-function reopenLastDetail() { if (!S.currentDetail && S.details.length) S.currentDetail = S.details.pop(); }
+// v2.0.7: 品目が0件で 戻る すると 品目 の入力へ (＋ 品目を追加する と同じ)
+function reopenLastDetail() { if (!S.currentDetail && S.details.length) S.currentDetail = S.details.pop(); else if (!S.currentDetail && !S.details.length) { S.currentDetail = newDetail(); S.step -= 3; } }
 
 function renderStep13_ContractNo() {
   // v2.0.5: 手入力の番号は 戻る → 次へ で再描画しても保持 (同じモード・同じ業者の間だけ)。📋 は自動採番のまま
