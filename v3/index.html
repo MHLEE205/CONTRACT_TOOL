@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- CONTRACT_TOOL v3/ · 3.0.0-rc.3 · 2026-11-30 · ④ 契約書・送付 ① 一覧 (まとめて承認 · PDF 作成 · 手動送付) · ② 確認・承認 · ③ メール確認・送付 (リリース候補 · 社員メニュー未接続) · ✦ Powered by LEENAI Automation System -->
+<!-- CONTRACT_TOOL v3/ · 3.0.0-rc.4 · 2026-11-30 · ④ 契約書・送付 ① 一覧 (まとめて承認 · PDF 作成 · 手動送付) · ② 確認・承認 · ③ メール確認・送付 (リリース候補 · 社員メニュー未接続) · ✦ Powered by LEENAI Automation System -->
 <html lang="ja" data-theme="dark">
 <head>
 <meta charset="UTF-8">
@@ -112,7 +112,7 @@ body{min-height:100vh;font-size:14px;}
   </nav>
 
   <main class="v3-main" id="v3List">
-    <div class="v3-dev">リリース候補 (3.0.0-rc.3) — 社員メニュー未接続 · 行の「確認」で ② 確認・承認 · 「メール確認へ」で ③ · まとめて承認・PDF 作成・手動送付 = 行を選んで下のボタン (送付記録リスト作成後) · 使い方 = 右上</div>
+    <div class="v3-dev">リリース候補 (3.0.0-rc.4) — 社員メニュー未接続 · 行の「確認」で ② 確認・承認 · 「メール確認へ」で ③ · まとめて承認・PDF 作成・手動送付 = 行を選んで下のボタン (送付記録リスト作成後) · 使い方 = 右上</div>
 
     <div class="v3-bar">
       <div class="v3-chips" id="chips"></div>
@@ -243,23 +243,24 @@ body{min-height:100vh;font-size:14px;}
 
 <script>
 // ══════════════════════════════════════════════════════
-// CONTRACT_TOOL v3/ 3.0.0-rc.3 — ④ 契約書・送付 ① 一覧 (まとめて承認 · PDF 作成 · 手動送付) · ② 確認・承認 · ③ メール確認・送付
+// CONTRACT_TOOL v3/ 3.0.0-rc.4 — ④ 契約書・送付 ① 一覧 (まとめて承認 · PDF 作成 · 手動送付) · ② 確認・承認 · ③ メール確認・送付
 // COMPASS = GET のみ · Graph の書き込み = siteId (送付記録リスト) が入るまで 0:
 //   送付記録リストの行 (grSend) · PDF 変換の一時ファイル (自分の OneDrive LEENAI_tmp/) と PDF 保存 (古紙購買契約書/YYYY-MM/ · 上書きなし) (grFile) ·
 //   メール 下書き → 読み直し → 送付 (/me/messages · grMail) — どれも許可した場所以外は拒否
 // ══════════════════════════════════════════════════════
-const V3_VERSION = '3.0.0-rc.3';
+const V3_VERSION = '3.0.0-rc.4';
 const GRAPH = 'https://graph.microsoft.com/v1.0/';
-// SharePoint の場所 (値は場所のみ · 業者データは無し) — driveId 空 = LEENAI_COMMON の既定ドライブ
+// SharePoint の場所 (値は場所のみ · 業者データは無し) — driveId = leenearsite1 「RPA Project」 文書ライブラリ (rc.4 · 既定の Shared Documents ではない)
+//   住所録 = ライブラリ直下 · 設定・画像 = A-01/settings/ · PDF = 古紙購買契約書/YYYY-MM/ (既存「3.　古紙購買契約書」(マクロ) とは別)
 const A01_SP = {
-  driveId: '',
-  addressBookPath: 'RPA Project/購買先住所録.xlsx',
+  driveId: 'b!ZK58_9YllU-vETQD3Xz0TbOInXbVCXJHnQ2280KJBAqWChYM9JRuQKrD0KM4PVCU',
+  addressBookPath: '購買先住所録.xlsx',
   addressSheet: 'Address',
   prepayPath: 'A-01/settings/prepay.json',
   companyPath: 'A-01/settings/company.json',      // 乙 (自社) {name, zip, address, tel, fax, rep, photoMail} — レポ外 (決定 #8)
   imagePath: 'A-01/settings/images/',             // logo.png · sign.png · stamp.png — レポ外
   sendList: { siteId: 'leenear.sharepoint.com,ff7cae64-25d6-4f95-af11-3403dd7cf44d,769d88b3-09d5-4772-9d0d-b6f34289040a', listName: 'A01_契約書送付' },   // siteId = 送付記録リストのサイト (leenearsite1 · R12) · 空にすると 状態は全て「作成待ち」 · 承認・PDF 保存・送付 OFF
-  pdfDir: 'RPA Project/古紙購買契約書/',          // PDF 保存 = {pdfDir}{契約日 YYYY-MM}/{契約番号}.pdf (conflictBehavior fail)
+  pdfDir: '古紙購買契約書/',                      // PDF 保存 = {pdfDir}{契約日 YYYY-MM}/{契約番号}.pdf (conflictBehavior fail)
   tmpDir: 'LEENAI_tmp/',                          // PDF 変換の一時 docx = ログインした人の OneDrive (A-02 v2.2 と同じ · 変換後に消す)
 };
 // docx@8.5.0 — 「PDF 作成」 の時だけ読み込む · sha256 固定 (R8 · unpkg / jsdelivr 同じ値)
@@ -282,6 +283,8 @@ function monthRange() {
 }
 function num(n) { return Number(n || 0).toLocaleString('ja-JP'); }
 function driveId() { return A01_SP.driveId || (LEENAI.SP && LEENAI.SP.DRIVE_ID) || ''; }
+// 読めない時の文言用 — どのドライブ · どのパスを見たか (rc.4) · driveId は末尾 8 字 (先頭はサイト共通で同じサイトの別ライブラリと区別できない)
+function spAt(path) { const d = driveId(); return 'drive …' + (d ? d.slice(-8) : '(なし)') + ' · ' + path; }
 function spEnc(p) { return p.split('/').map(encodeURIComponent).join('/'); }
 
 // ── 読み込み (GET のみ) ──
@@ -424,12 +427,12 @@ async function loadAll() {
 
     LEENAI.loading.update && LEENAI.loading.update('購買先住所録 読み込み中...');
     let book = null;
-    try { book = await loadAddressBook(); if (!book.ok) ST.msgs.push(['w', '購買先住所録 (Address) を読めません (' + book.error + ') — 宛先・支払条件は COMPASS のみ']); }
-    catch (e) { book = null; ST.msgs.push(['w', '購買先住所録 を読めません: ' + e.message + ' — 宛先・支払条件は COMPASS のみ']); }
+    try { book = await loadAddressBook(); if (!book.ok) ST.msgs.push(['w', '購買先住所録 (Address) を読めません (' + book.error + ' · ' + spAt(A01_SP.addressBookPath) + ') — 宛先・支払条件は COMPASS のみ']); }
+    catch (e) { book = null; ST.msgs.push(['w', '購買先住所録 を読めません: ' + e.message + ' (' + spAt(A01_SP.addressBookPath) + ') — 宛先・支払条件は COMPASS のみ']); }
 
     let prepay = null;
-    try { prepay = await loadPrepay(); if (!prepay) ST.msgs.push(['i', '前金規則なし (A-01 設定 prepay.json がありません) — 前金欄は「—」']); }
-    catch (e) { prepay = null; ST.msgs.push(['w', '前金規則を読めません: ' + e.message]); }
+    try { prepay = await loadPrepay(); if (!prepay) ST.msgs.push(['i', '前金規則なし (A-01 設定 prepay.json がありません · ' + spAt(A01_SP.prepayPath) + ') — 前金欄は「—」']); }
+    catch (e) { prepay = null; ST.msgs.push(['w', '前金規則を読めません: ' + e.message + ' (' + spAt(A01_SP.prepayPath) + ')']); }
 
     let log = null;
     try { log = await loadSendLog(); if (!log) ST.msgs.push(['i', '送付記録リスト 作成待ち — 状態は全て「作成待ち」 · 承認はリスト作成後']); }
@@ -694,7 +697,7 @@ function renderDetail() {
     '<button class="v3-link" data-open="' + esc(x.no) + '">' + esc(x.no) + '</button>' + (x.prepay.text !== '—' ? ' (前金 ' + esc(x.prepay.text) + ')' : '')).join(' · ') : '';
 
   const msgs = [];
-  if (!ST.company) msgs.push(['w', '自社 (乙) 設定 (' + A01_SP.companyPath + ') を読めません — 乙欄が空 · 承認できません']);
+  if (!ST.company) msgs.push(['w', '自社 (乙) 設定 (' + spAt(A01_SP.companyPath) + ') を読めません — 乙欄が空 · 承認できません']);
   if (s.di.split) msgs.push(['w', '前金率が品目で違う (' + r.prepay.text + ') → 契約を分ける。COMPASS で契約を分けてから承認 (契約番号は COMPASS が正本 · ここでは作りません) — 下は分けた時の見本 ' + s.models.length + ' 枚']);
   if (r.manual) msgs.push(['w', '宛先メールなし → 手動送付 (PDF のみ · FAX 等)']);
   document.getElementById('dMsgs').innerHTML = msgs.map(m => '<div class="' + m[0] + '">' + esc(m[1]) + '</div>').join('');
@@ -753,7 +756,7 @@ function renderDetail() {
   hold.title = ST.listReady ? '' : '送付記録リスト 作成待ち';
   const pdf = document.getElementById('btnPdf');
   const saved = ST.listReady && r.log && r.log.fields && r.log.fields.pdf_path;
-  const pdfWhy = s.di.split ? '契約を分けてから' : !ST.company ? '自社 (乙) 設定待ち' : !ST.images ? '社印・署名 画像 設定待ち (' + A01_SP.imagePath + ')' :
+  const pdfWhy = s.di.split ? '契約を分けてから' : !ST.company ? '自社 (乙) 設定待ち' : !ST.images ? '社印・署名 画像 設定待ち (' + spAt(A01_SP.imagePath) + ')' :
     saved ? 'PDF 保存済 (' + r.log.fields.pdf_path + ' · 上書きしません)' : (r.log && L.isSentLike(r.log.status)) ? r.log.status : '';
   pdf.disabled = !!pdfWhy || ST.busy;
   pdf.title = pdfWhy || (ST.listReady ? 'PDF に変換して SharePoint (' + A01_SP.pdfDir + 'YYYY-MM/) に保存 · ハッシュを記録' : 'Word (docx) をこの PC に保存 (PDF 保存は送付記録リスト作成後)');
@@ -1002,9 +1005,9 @@ async function makeAndSavePdf(r, m) {
   return sv;
 }
 async function needImages() {
-  if (!ST.company) throw new Error('自社 (乙) 設定 (' + A01_SP.companyPath + ') を読めません');
+  if (!ST.company) throw new Error('自社 (乙) 設定 (' + spAt(A01_SP.companyPath) + ') を読めません');
   if (!ST.images) ST.images = await loadImages();
-  if (!ST.images) throw new Error('社印・署名 画像 設定待ち (' + A01_SP.imagePath + ')');
+  if (!ST.images) throw new Error('社印・署名 画像 設定待ち (' + spAt(A01_SP.imagePath) + ')');
 }
 
 async function bulkApprove() {
@@ -1105,7 +1108,7 @@ async function startV3() {
 LEENAI.init({
   sys:     'A-01',
   name:    '営業支援ツール v3 (リリース候補)',
-  version: '3.0.0-rc.3',
+  version: '3.0.0-rc.4',
   date:    '2026-11-30',
   desc:    '契約書・送付 一覧 (まとめて承認 · 手動送付) · 確認・承認 · メール確認・送付 (リリース候補 · 送付記録リスト作成前は承認・PDF 保存・送付 OFF)',
   // リストができたら: 行・PDF 保存 (Sites.ReadWrite.All) · 一時 docx (Files.ReadWrite) · 下書き → 送付 (Mail.ReadWrite · Mail.Send) — それまでは追加なし

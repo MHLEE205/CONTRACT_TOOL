@@ -3,6 +3,15 @@
 > 위가 새 판. 판 번호는 화면 (`LEENAI.init` version) · 이 파일 · `index.html` 머리 주석 세 곳이 같다.
 > `v3/` 줄 (`## v3/ …`) 은 `v3/index.html` 의 판 (개발판 · 따로 셈). 직원 화면 판은 `## v숫자` 줄.
 
+## v3/ 3.0.0-rc.4 — 2026-11-30
+
+- `v3/index.html` — SharePoint 드라이브 경로 고침 (형님 rc.3 시험: 住所録 NOT_FOUND · prepay.json 없음 · company.json 못 읽음 · 乙 칸 빔):
+  - `A01_SP.driveId` = leenearsite1 「RPA Project」 문서 라이브러리 (전에는 빈 값 → LEENAI_COMMON 기본 드라이브 = Shared Documents 를 봄)
+  - `addressBookPath` = `購買先住所録.xlsx` (라이브러리 바로 아래) · `pdfDir` = `古紙購買契約書/` (같은 라이브러리 안 새 폴더 · 매크로 폴더 `3.　古紙購買契約書` 와 다름)
+  - prepay · company · images 경로 그대로 (`A-01/settings/…` · 이제 같은 드라이브에서 맞음) · PDF 저장 · 메일 첨부 읽기도 같은 `driveId()`
+  - 읽기 실패 문구에 본 드라이브 (driveId 끝 8자 · 앞 8자는 같은 사이트의 두 라이브러리가 같아서 구별 못 함) · 경로를 붙임 (`spAt`)
+- 판 표기 rc.4 (화면 · 머리 주석 · `使い方.html`) · 계산 · 금액 · 계약서 문구 변경 0 · 직원 화면 v2.0.8 변경 0
+
 ## v3/ 3.0.0-rc.3 — 2026-11-30
 
 - `v3/lib/doc.js` v0.4 — 계약서 표기 (D-12 ③④ · 계산 · 금액 변경 0):
