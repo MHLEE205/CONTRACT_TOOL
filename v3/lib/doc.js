@@ -1,5 +1,5 @@
 /* ✦ Powered by LEENAI Automation System
- * CONTRACT_TOOL v3 — lib/doc.js v0.3 (A-01 R6 v0.1 · R7 v0.2 古着 문구 = 설계서 부록 D-3 · R8 v0.3 품목 5행 이상 = 표 여백 줄임 (A4 1쪽) · 2026-11-29)
+ * CONTRACT_TOOL v3 — lib/doc.js v0.4 (A-01 R6 v0.1 · R7 v0.2 古着 문구 = 설계서 부록 D-3 · R8 v0.3 품목 5행 이상 = 표 여백 줄임 (A4 1쪽) · R25 v0.4 D-12 ③ 고정 문구 ％ 전각 하나로 · ④ 備考 ４ 두 줄 · 2026-11-30)
  *
  * 계약서 (売買契約書) 서류 부품:
  *   buildContractModel(input)        입력 → 문서 모델 (계산 · 문구 채우기)
@@ -19,7 +19,7 @@
 (function (root) {
   'use strict';
 
-  var VERSION = '0.3';
+  var VERSION = '0.4';
   var POWERED = '✦ Powered by LEENAI Automation System';
 
   // ── 고정 문구 (옛 판 근거: tool/index.html v2.0 Excel 양식 leftRows · bikoLines · rightRows
@@ -27,14 +27,15 @@
   var TEXT = {
     kosi: {
       label: '古紙',
-      delivery: '湿度12%以下、禁忌品の紙５%以下、禁忌品の紙以外のものは１%以下',
+      delivery: '湿度12％以下、禁忌品の紙５％以下、禁忌品の紙以外のものは１％以下',
       packing: '輸出用ベール(BALES)',
       destination: 'インドネシア、韓国、ベトナム、マレーシア、タイ向け',
       biko: [
         '１．分納可能',
-        '２．契約量の±10%は、変動可能',
+        '２．契約量の±10％は、変動可能',
         '３．インドネシア向けの場合、全量コテクナ検査が必要です。',
-        '４．コンテナの平均重量を次のように合わせてくださるようお願いいたします。　＊全ての品種：25,000kgまで',
+        // ４ = 두 줄 (R25 · D-12 ④ · 한 단락이면 Word 칸 58% 안에서 낱말 중간 줄 갈림) · '\n' = 줄 바꿈 (renderHtml <br> · renderDocx w:br)
+        '４．コンテナの平均重量を次のように合わせてくださるようお願いいたします。\n　　＊ 全ての品種 ： 25,000kgまで',
         '５．当社は反社会的勢力とは一切関わりがないことを保証します。',
         '６．各向け地別、必要書類は異なります。',
         '７．重量は10kg単位（10kg未満切り捨て）にて計算いたします。'
@@ -43,7 +44,7 @@
     furugi: {
       label: '古着',
       // 설계서 v0.5 부록 D-3 「古着 (신설)」 칸 그대로 (R7 대조 · 2026-11-29)
-      delivery: '水分12%以下、規格外品2%以下、禁忌品2%以下',
+      delivery: '水分12％以下、規格外品2％以下、禁忌品2％以下',
       packing: '輸出用ベール(BALES)',
       destination: 'マレーシア、韓国向け',
       biko: [
@@ -271,12 +272,12 @@
       ['No.', '品名', '数量 (KG)', '単価 (税抜)', '条件', '金額 (JPY)'].map(function (h) { return '<th style="' + td + '">' + h + '</th>'; }).join('') +
       '</tr></thead><tbody>' + rows +
       '<tr><td style="' + td + '" colspan="2"><b>合計</b></td><td class="ln-qty" style="' + td + ';text-align:right;background:#e8f6ea"><b>' + comma(m.totalQty) + ' (' + comma(m.totalCount) + '本)</b></td>' +
-      '<td style="' + td + '" colspan="2">税抜 / 消費税(10%) / 税込</td><td class="ln-sum" style="' + td + ';text-align:right">' + comma(m.subtotal) + '<br>' + comma(m.tax) + '<br><b>' + comma(m.total) + '</b></td></tr>' +
+      '<td style="' + td + '" colspan="2">税抜 / 消費税(10％) / 税込</td><td class="ln-sum" style="' + td + ';text-align:right">' + comma(m.subtotal) + '<br>' + comma(m.tax) + '<br><b>' + comma(m.total) + '</b></td></tr>' +
       '</tbody></table>' +
       '<div style="display:grid;grid-template-columns:90px minmax(0,1fr);gap:2px 8px;margin-top:10px;font-size:11px">' + cond + '</div>' +
       '<div style="margin-top:6px;font-size:10.5px">' + m.notesRight.map(function (l) { return esc(l) || '&nbsp;'; }).join('<br>') + '</div>' +
       '<p style="margin:10px 0 2px;font-size:11px"><b>＜備考＞</b></p>' +
-      '<p style="margin:0;font-size:10.5px;line-height:1.5">' + m.biko.map(esc).join('<br>') + '</p>' +
+      '<p style="margin:0;font-size:10.5px;line-height:1.5">' + m.biko.map(function (t) { return esc(t).replace(/\n/g, '<br>'); }).join('<br>') + '</p>' +
       (m.tokki ? '<p style="margin:8px 0 2px;font-size:11px"><b>＜特記事項＞</b></p><p style="margin:0;font-size:10.5px">' + esc(m.tokki) + '</p>' : '') +
       '<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:18px;font-size:11px">' +
       '<div>' + esc(b.name) + '<br>' + esc(b.rep) + ' <span style="display:inline-block;width:36px;height:36px;border:2px solid #c0392b;border-radius:50%;vertical-align:middle;color:#c0392b;font-size:9px;text-align:center;line-height:32px">印</span></div>' +
@@ -434,9 +435,9 @@
     }
     children.push(new Table({ width: { size: totW, type: WidthType.DXA }, columnWidths: [tLW, tRW], borders: NOB,
       indent: { size: CW - totW, type: WidthType.DXA },
-      rows: [tRow('税抜き', yen(m.subtotal)), tRow('消費税(10%)', yen(m.tax)), tRow('税込み', yen(m.total), true)] }));
+      rows: [tRow('税抜き', yen(m.subtotal)), tRow('消費税(10％)', yen(m.tax)), tRow('税込み', yen(m.total), true)] }));
     if (m.advance) {
-      children.push(pr([tx('前金 ' + m.advance.pct + '%（税込）：' + yen(m.advance.amount), { size: 14, bold: true, color: DGRAY })],
+      children.push(pr([tx('前金 ' + m.advance.pct + '％（税込）：' + yen(m.advance.amount), { size: 14, bold: true, color: DGRAY })],
         { alignment: AlignmentType.RIGHT, spacing: { before: 40, after: 0 } }));
     }
 
@@ -456,9 +457,14 @@
 
     // 7. 備考 · 特記事項
     var bLW = Math.round(CW * 0.58), bRW = CW - bLW;
+    function bikoRuns(t) {                 // '\n' → 같은 단락 안 줄 바꿈 (TextRun break)
+      return String(t).split('\n').map(function (ln, i) {
+        return new TextRun({ text: ln, font: 'Meiryo', size: 14, color: DGRAY, break: i ? 1 : 0 });
+      });
+    }
     children.push(tbl([bLW, bRW], [new TableRow({ children: [
       mkC([pr([tx('＜備考＞', { size: 15, bold: true })], { spacing: { before: 50, after: 20 } })]
-        .concat(m.biko.map(function (t) { return pr([tx(t, { size: 14, color: DGRAY })], { spacing: { after: 4 } }); }), [ep(4)]),
+        .concat(m.biko.map(function (t) { return pr(bikoRuns(t), { spacing: { after: 4 } }); }), [ep(4)]),
         bLW, { va: VerticalAlign.TOP }),
       mkC([pr([tx('＜特記事項＞', { size: 15, bold: true })], { spacing: { before: 50, after: 20 } }),
         pr([tx(m.tokki, { size: 14, color: DGRAY })], { spacing: { after: 10 } }), ep(4)],

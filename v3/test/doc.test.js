@@ -1,5 +1,5 @@
 /* ✦ Powered by LEENAI Automation System
- * CONTRACT_TOOL v3 — test/doc.test.js v0.1 (A-01 R6) — lib/doc.js 시험 (의존 없음)
+ * CONTRACT_TOOL v3 — test/doc.test.js v0.2 (A-01 R6 · R25 ③④ 시험 2) — lib/doc.js 시험 (의존 없음)
  * 브라우저: doc_test.html 이 runDocTests(LEENAI_DOC, fixtures) 를 부름 (node 가 이 PC 에 없어 Playwright 로 돌림)
  * node:    node doc.test.js  (fixtures/contracts_r6.json 을 읽음 · node 있을 때)
  */
@@ -61,13 +61,39 @@
     // R7 — 古着 문구 = 설계서 부록 D-3 (자리 표시 없어짐)
     t('古着 문구 = 부록 D-3 (納入条件 · 梱包 · 向け先 · 備考 5줄 · 照合待ち 0)', function () {
       var F = D.TEXT.furugi;
-      eq(F.delivery, '水分12%以下、規格外品2%以下、禁忌品2%以下', '納入条件');
+      eq(F.delivery, '水分12％以下、規格外品2％以下、禁忌品2％以下', '納入条件');   // R25 D-12 ③ ％ 전각
       eq(F.packing, '輸出用ベール(BALES)', '梱包');
       eq(F.destination, 'マレーシア、韓国向け', '向け先');
       eq(F.biko.length, 5, '備考 줄 수');
       eq(F.biko[3], '４．重量は10kg単位（10kg未満切り捨て）にて計算いたします。', '備考４');
       if (JSON.stringify(D.TEXT).indexOf('照合待ち') >= 0) throw new Error('照合待ち 남음');
       eq(D.TEXT.kosi.biko[6], '７．重量は10kg単位（10kg未満切り捨て）にて計算いたします。', '古紙 備考７');
+    });
+
+    // R25 — D-12 ③ 계약서 고정 문구 ％ 전각 하나로 · ④ 備考 ４ 두 줄
+    t('R25 ③ 고정 문구 반각 % 0 (古紙 · 古着 · 미리보기 · 前金 줄)', function () {
+      var bad = [];
+      ['kosi', 'furugi'].forEach(function (k) {
+        var T = D.TEXT[k];
+        [T.delivery, T.packing, T.destination].concat(T.biko).forEach(function (x) { if (x.indexOf('%') >= 0) bad.push(x); });
+      });
+      if (bad.length) throw new Error('반각 % 남음: ' + bad.join(' / '));
+      var inp = JSON.parse(JSON.stringify(fx.cases[1].input)); inp.buyer = fx.buyer; inp.advance = { rate: 90, date: '2026-11-11' };
+      inp.paymentTerm = '90％前金、10％翌月15日払い';
+      var m = D.buildContractModel(inp), h = D.renderHtml(m);
+      if (h.indexOf('消費税(10％)') < 0) throw new Error('미리보기 消費税(10％) 없음');
+      if (h.indexOf('消費税(10%)') >= 0) throw new Error('미리보기 消費税(10%) 남음');
+      eq(D.TEXT.kosi.delivery, '湿度12％以下、禁忌品の紙５％以下、禁忌品の紙以外のものは１％以下', '古紙 納入条件');
+      eq(D.TEXT.kosi.biko[1], '２．契約量の±10％は、変動可能', '古紙 備考２');
+      eq(D.TEXT.furugi.biko[1], '２．契約量の±10％は、変動可能', '古着 備考２');
+    });
+    t('R25 ④ 古紙 備考 ４ = 두 줄 (줄 바꿈 1 · 미리보기 <br>)', function () {
+      var b4 = D.TEXT.kosi.biko[3], L = b4.split('\n');
+      eq(L, ['４．コンテナの平均重量を次のように合わせてくださるようお願いいたします。', '　　＊ 全ての品種 ： 25,000kgまで'], '備考４ 줄');
+      var inp = JSON.parse(JSON.stringify(fx.cases[1].input)); inp.buyer = fx.buyer;
+      var h = D.renderHtml(D.buildContractModel(inp));
+      if (h.indexOf('お願いいたします。<br>　　＊ 全ての品種 ： 25,000kgまで') < 0) throw new Error('미리보기 備考４ 줄 바꿈 없음');
+      eq(D.TEXT.kosi.biko.length, 7, '古紙 備考 줄 수');
     });
 
     // 경계 시험

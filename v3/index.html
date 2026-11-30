@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- CONTRACT_TOOL v3/ · 3.0.0-rc.2 · 2026-11-29 · ④ 契約書・送付 ① 一覧 (まとめて承認 · PDF 作成 · 手動送付) · ② 確認・承認 · ③ メール確認・送付 (リリース候補 · 社員メニュー未接続) · ✦ Powered by LEENAI Automation System -->
+<!-- CONTRACT_TOOL v3/ · 3.0.0-rc.3 · 2026-11-30 · ④ 契約書・送付 ① 一覧 (まとめて承認 · PDF 作成 · 手動送付) · ② 確認・承認 · ③ メール確認・送付 (リリース候補 · 社員メニュー未接続) · ✦ Powered by LEENAI Automation System -->
 <html lang="ja" data-theme="dark">
 <head>
 <meta charset="UTF-8">
@@ -112,7 +112,7 @@ body{min-height:100vh;font-size:14px;}
   </nav>
 
   <main class="v3-main" id="v3List">
-    <div class="v3-dev">リリース候補 (3.0.0-rc.2) — 社員メニュー未接続 · 行の「確認」で ② 確認・承認 · 「メール確認へ」で ③ · まとめて承認・PDF 作成・手動送付 = 行を選んで下のボタン (送付記録リスト作成後) · 使い方 = 右上</div>
+    <div class="v3-dev">リリース候補 (3.0.0-rc.3) — 社員メニュー未接続 · 行の「確認」で ② 確認・承認 · 「メール確認へ」で ③ · まとめて承認・PDF 作成・手動送付 = 行を選んで下のボタン (送付記録リスト作成後) · 使い方 = 右上</div>
 
     <div class="v3-bar">
       <div class="v3-chips" id="chips"></div>
@@ -243,12 +243,12 @@ body{min-height:100vh;font-size:14px;}
 
 <script>
 // ══════════════════════════════════════════════════════
-// CONTRACT_TOOL v3/ 3.0.0-rc.2 — ④ 契約書・送付 ① 一覧 (まとめて承認 · PDF 作成 · 手動送付) · ② 確認・承認 · ③ メール確認・送付
+// CONTRACT_TOOL v3/ 3.0.0-rc.3 — ④ 契約書・送付 ① 一覧 (まとめて承認 · PDF 作成 · 手動送付) · ② 確認・承認 · ③ メール確認・送付
 // COMPASS = GET のみ · Graph の書き込み = siteId (送付記録リスト) が入るまで 0:
 //   送付記録リストの行 (grSend) · PDF 変換の一時ファイル (自分の OneDrive LEENAI_tmp/) と PDF 保存 (古紙購買契約書/YYYY-MM/ · 上書きなし) (grFile) ·
 //   メール 下書き → 読み直し → 送付 (/me/messages · grMail) — どれも許可した場所以外は拒否
 // ══════════════════════════════════════════════════════
-const V3_VERSION = '3.0.0-rc.2';
+const V3_VERSION = '3.0.0-rc.3';
 const GRAPH = 'https://graph.microsoft.com/v1.0/';
 // SharePoint の場所 (値は場所のみ · 業者データは無し) — driveId 空 = LEENAI_COMMON の既定ドライブ
 const A01_SP = {
@@ -268,7 +268,7 @@ const D = window.LEENAI_DOC, L = window.LEENAI_LIST, M = window.LEENAI_MAIL;
 const BULK_MAX = 20;   // ① まとめて (承認 · PDF 作成 · 手動送付) は一度に 20 件まで
 
 const ST = { rows: [], counts: {}, flags: {}, filter: '未送付', sel: {}, msgs: [], listReady: false,
-  company: null, images: null, advDate: {}, cur: null, busy: false,
+  company: null, images: null, advDate: {}, holdNote: {}, mailHoldNote: {}, cur: null, busy: false,
   pdfCheck: {}, groups: [], mcur: null };
 
 function esc(s) {
@@ -549,6 +549,12 @@ function bind() {
   document.getElementById('dAdvDate').addEventListener('input', e => {
     if (ST.cur) { ST.advDate[ST.cur] = e.target.value; renderDetail(); }
   });
+  document.getElementById('dHoldNote').addEventListener('input', e => {
+    if (ST.cur) { if (e.target.value) ST.holdNote[ST.cur] = e.target.value; else delete ST.holdNote[ST.cur]; }
+  });
+  document.getElementById('mHoldNote').addEventListener('input', e => {
+    if (ST.mcur) { if (e.target.value) ST.mailHoldNote[ST.mcur] = e.target.value; else delete ST.mailHoldNote[ST.mcur]; }
+  });
   document.getElementById('btnApprove').addEventListener('click', () => writeList('approve'));
   document.getElementById('btnHold').addEventListener('click', () => writeList('hold'));
   document.getElementById('btnPdf').addEventListener('click', makeDocx);
@@ -599,7 +605,7 @@ function detailInputs(r) {
   const rates = [...new Set(r.prepay.rates)];
   if (r.rule && rates.length > 1) {
     const nums = {}, rest = ruleRest(r.rule), terms = {};
-    rates.forEach(k => { nums[String(k)] = '(番号未定)'; if (rest[String(k)]) terms[String(k)] = k + '%前金、' + rest[String(k)]; });
+    rates.forEach(k => { nums[String(k)] = '(番号未定)'; if (rest[String(k)]) terms[String(k)] = k + '％前金、' + rest[String(k)]; });
     base.advance = { date: date };
     base.paymentTerms = terms;
     return { split: true, inputs: D.splitByAdvance(base, nums) };
@@ -640,7 +646,7 @@ function openDetail(no) {
   document.getElementById('v3List').style.display = 'none';
   document.getElementById('v3Mail').style.display = 'none';
   document.getElementById('v3Detail').style.display = '';
-  document.getElementById('dHoldNote').value = '';
+  document.getElementById('dHoldNote').value = ST.holdNote[no] || '';
   renderDetail();
   window.scrollTo(0, 0);
   if (!ST.images) loadImages().then(im => { ST.images = im; if (ST.cur === no) renderDetail(); }).catch(() => { ST.images = null; });
@@ -767,8 +773,12 @@ async function writeList(kind) {
       : await L.holdRow(LIST_IO, cfg, r, s.m, { note: note });
     LEENAI.toast((kind === 'approve' ? '承認しました' : '保留にしました') + ' (' + res.fields.Title + ' · ' + (res.action === 'create' ? '新しい行' : '同じ行を更新') + ')', 'ok');
     const no = r.no;
+    const keepSel = Object.keys(ST.sel);
+    if (kind === 'hold') delete ST.holdNote[no];
     ST.busy = false;
     await loadAll();
+    keepSel.forEach(id => { if (ST.rows.some(x => x.id === id)) ST.sel[id] = true; });
+    render();
     if (ST.rows.some(x => x.no === no)) openDetail(no);
   } catch (e) {
     ST.busy = false;
@@ -851,7 +861,6 @@ function openMail() {
   document.getElementById('v3List').style.display = 'none';
   document.getElementById('v3Detail').style.display = 'none';
   document.getElementById('v3Mail').style.display = '';
-  document.getElementById('mHoldNote').value = '';
   renderMail();
   window.scrollTo(0, 0);
 }
@@ -873,6 +882,8 @@ function renderMail() {
   const gs = ST.groups;
   if (!gs.some(g => g.key === ST.mcur)) ST.mcur = gs.length ? gs[0].key : null;
   const g = gs.find(x => x.key === ST.mcur) || null;
+  const hn = document.getElementById('mHoldNote');
+  if (document.activeElement !== hn) hn.value = (ST.mcur && ST.mailHoldNote[ST.mcur]) || '';
   const nRows = gs.reduce((a, x) => a + x.rows.length, 0);
   document.getElementById('mCount').textContent = '承認済 ' + nRows + ' 件 → 業者ごとに ' + gs.length + ' 通';
   const msgs = [];
@@ -948,6 +959,7 @@ async function holdMail() {
       await L.holdRow(LIST_IO, A01_SP.sendList, r, detailState(r).m, { note: note });
     }
     LEENAI.toast('保留にしました (' + g.rows.map(y => y.no).join(', ') + ')', 'ok');
+    delete ST.mailHoldNote[g.key];
   } catch (e) {
     LEENAI.toast((e && (e.msg || e.message)) || String(e), 'warn');
   }
@@ -1093,8 +1105,8 @@ async function startV3() {
 LEENAI.init({
   sys:     'A-01',
   name:    '営業支援ツール v3 (リリース候補)',
-  version: '3.0.0-rc.2',
-  date:    '2026-11-29',
+  version: '3.0.0-rc.3',
+  date:    '2026-11-30',
   desc:    '契約書・送付 一覧 (まとめて承認 · 手動送付) · 確認・承認 · メール確認・送付 (リリース候補 · 送付記録リスト作成前は承認・PDF 保存・送付 OFF)',
   // リストができたら: 行・PDF 保存 (Sites.ReadWrite.All) · 一時 docx (Files.ReadWrite) · 下書き → 送付 (Mail.ReadWrite · Mail.Send) — それまでは追加なし
   graphScopes: A01_SP.sendList.siteId ? ['Sites.ReadWrite.All', 'Files.ReadWrite', 'Mail.ReadWrite', 'Mail.Send'] : [],
