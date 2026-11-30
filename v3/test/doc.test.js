@@ -1,10 +1,16 @@
 /* ✦ Powered by LEENAI Automation System
- * CONTRACT_TOOL v3 — test/doc.test.js v0.2 (A-01 R6 · R25 ③④ 시험 2) — lib/doc.js 시험 (의존 없음)
+ * CONTRACT_TOOL v3 — test/doc.test.js v0.3 (A-01 R6 · R25 ③④ 시험 2 · R31 디자인 A 시험 6) — lib/doc.js 시험 (의존 없음)
  * 브라우저: doc_test.html 이 runDocTests(LEENAI_DOC, fixtures) 를 부름 (node 가 이 PC 에 없어 Playwright 로 돌림)
  * node:    node doc.test.js  (fixtures/contracts_r6.json 을 읽음 · node 있을 때)
  */
 (function (root) {
   'use strict';
+
+  function esc0(s) {                     // renderHtml 의 esc 와 같은 꼴 (미리보기 글자 찾기용)
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
 
   function runDocTests(D, fx) {
     var results = [];
@@ -81,8 +87,8 @@
       var inp = JSON.parse(JSON.stringify(fx.cases[1].input)); inp.buyer = fx.buyer; inp.advance = { rate: 90, date: '2026-11-11' };
       inp.paymentTerm = '90％前金、10％翌月15日払い';
       var m = D.buildContractModel(inp), h = D.renderHtml(m);
-      if (h.indexOf('消費税(10％)') < 0) throw new Error('미리보기 消費税(10％) 없음');
-      if (h.indexOf('消費税(10%)') >= 0) throw new Error('미리보기 消費税(10%) 남음');
+      if (h.indexOf('消費税（10％）') < 0) throw new Error('미리보기 消費税（10％） 없음');   // R31 디자인 A 라벨 (전각 괄호)
+      if (h.indexOf('10%') >= 0) throw new Error('미리보기 반각 10% 남음');
       eq(D.TEXT.kosi.delivery, '湿度12％以下、禁忌品の紙５％以下、禁忌品の紙以外のものは１％以下', '古紙 納入条件');
       eq(D.TEXT.kosi.biko[1], '２．契約量の±10％は、変動可能', '古紙 備考２');
       eq(D.TEXT.furugi.biko[1], '２．契約量の±10％は、変動可能', '古着 備考２');
@@ -94,6 +100,71 @@
       var h = D.renderHtml(D.buildContractModel(inp));
       if (h.indexOf('お願いいたします。<br>　　＊ 全ての品種 ： 25,000kgまで') < 0) throw new Error('미리보기 備考４ 줄 바꿈 없음');
       eq(D.TEXT.kosi.biko.length, 7, '古紙 備考 줄 수');
+    });
+
+    // R31 — 디자인 A (端正) · PDF 와 미리보기가 같은 viewA 칸
+    function inpOf(i, adv) {
+      var x = JSON.parse(JSON.stringify(fx.cases[i].input)); x.buyer = fx.buyer;
+      if (adv) { x.advance = { rate: 90, date: '2026-11-11' }; x.paymentTerm = '90％前金、10％翌月15日払い'; }
+      return x;
+    }
+    t('R31 모델 변경 0 (御中 · 年月日 은 표시만)', function () {
+      var m = D.buildContractModel(inpOf(1));
+      if (m.seller.name.indexOf('御中') >= 0) throw new Error('모델 甲 이름에 御中');
+      if (!/^\d{4}\/\d{2}\/\d{2}$/.test(m.contractDate)) throw new Error('모델 日付 꼴 바뀜 ' + m.contractDate);
+      eq(m.clause, '甲乙は次の通り売買契約を締結する。', '문구');
+      eq(m.conditions.map(function (c) { return c[0]; }), ['納入条件', '梱　　包', '出荷期限', '支払条件', '向け先　'], '조건 칸 이름 (모델)');
+    });
+    t('R31 viewA 칸 (머리 · 甲 御中 · 契約日 年月日 · 金額 박스 · 표 머리 · 합계 3줄)', function () {
+      var m = D.buildContractModel(inpOf(1)), v = D._viewA(m);
+      eq(v.head.map(function (h) { return h[0]; }), ['契約番号', '契約日', 'Revise'], '머리');
+      eq(v.head[1][1], D._jdate(m.contractDate), '契約日');
+      if (!/^\d{4}年\d{1,2}月\d{1,2}日$/.test(v.head[1][1])) throw new Error('契約日 꼴 ' + v.head[1][1]);
+      eq(v.parties[0].name, m.seller.name + '　御中', '甲 御中');
+      eq(v.parties[1].name, m.buyer.name, '乙');
+      eq(v.amount, '¥' + m.total.toLocaleString('ja-JP') + ' −', '契約金額');
+      eq(v.totals.map(function (x) { return x[0]; }), ['税抜金額', '消費税（10％）', '税込金額'], '합계 표');
+      eq(v.rows.length, m.items.length, '품목 행');
+      eq(v.sum[1], '合計', '合計 행');
+      eq(v.conditions.map(function (c) { return c.label; }), ['納入条件', '梱包', '出荷期限', '支払条件', '向け先'], '조건 칸');
+      eq(D._jdate('2026/01/05'), '2026年1月5日', 'jdate');
+    });
+    t('R31 前金 = 支払条件 아래 前金 줄 (문구 · 계산 그대로)', function () {
+      var m = D.buildContractModel(inpOf(1, true)), v = D._viewA(m);
+      var pay = v.conditions.filter(function (c) { return c.label === '支払条件'; })[0];
+      eq(pay.adv[0], m.advance.line, '前金 줄');
+      eq(pay.adv[1], '前金 90％（税込）：¥' + m.advance.amount.toLocaleString('ja-JP'), '前金 % 줄');
+      var h = D.renderHtml(m);
+      if (h.indexOf('class="ln-adv"') < 0 || h.indexOf(esc0(m.advance.line)) < 0) throw new Error('미리보기 前金 줄 없음');
+      eq(D._viewA(D.buildContractModel(inpOf(1))).conditions[3].adv, null, '前金 없으면 줄 없음');
+    });
+    t('R31 미리보기 = viewA 글자 전부 · 그림 3 (없으면 회색 자리 3)', function () {
+      var m = D.buildContractModel(inpOf(0)), v = D._viewA(m);
+      var png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
+      var h = D.renderHtml(m, { logo: png, sign: png, stamp: png });
+      var all = [v.title, v.clause, v.amountLabel, v.amount, v.parties[0].name, v.parties[1].name, v.sign[1].name]
+        .concat(v.head.map(function (x) { return x[1]; }), v.totals.map(function (x) { return x[1]; }),
+          v.rows.reduce(function (a, r) { return a.concat(r); }, []), v.conditions.map(function (c) { return c.value; }));
+      var miss = all.filter(function (x) { return x && h.indexOf(esc0(x)) < 0; });
+      if (miss.length) throw new Error('미리보기에 없음: ' + miss.join(' / '));
+      eq((h.match(/<img /g) || []).length, 3, '그림 수');
+      var h0 = D.renderHtml(m);
+      eq([(h0.match(/<img /g) || []).length, (h0.match(/ln-ph/g) || []).length], [0, 3], '그림 없을 때 자리 표시');
+      if (h.indexOf('data-design="A"') < 0) throw new Error('data-design 없음');
+    });
+    t('R31 備考 · 特記事項 글자 (10.5px) < 본문 (12px)', function () {
+      var h = D.renderHtml(D.buildContractModel(inpOf(1)));
+      if (h.indexOf('grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:20px;font-size:10.5px') < 0) throw new Error('備考 칸 10.5px · 1.6 : 1 없음');
+      if (h.indexOf('font-size:12px;line-height:1.5') < 0) throw new Error('본문 12px 없음');
+    });
+    t('R31 줄 간격 줄임 (dense) = 품목 5행 이상 · 또는 前金 + 3행', function () {
+      var base = inpOf(1);
+      var d3 = D._viewA(D.buildContractModel(base)).dense;
+      var d3a = D._viewA(D.buildContractModel(inpOf(1, true))).dense;
+      var six = inpOf(1); while (six.items.length < 6) six.items.push(JSON.parse(JSON.stringify(six.items[0])));
+      var d6 = D._viewA(D.buildContractModel(six)).dense;
+      var one = inpOf(1); one.items = one.items.slice(0, 1);
+      eq([base.items.length, d3, d3a, d6, D._viewA(D.buildContractModel(one)).dense], [3, false, true, true, false], 'dense');
     });
 
     // 경계 시험

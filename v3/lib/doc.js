@@ -1,12 +1,12 @@
 /* ✦ Powered by LEENAI Automation System
- * CONTRACT_TOOL v3 — lib/doc.js v0.4 (A-01 R6 v0.1 · R7 v0.2 古着 문구 = 설계서 부록 D-3 · R8 v0.3 품목 5행 이상 = 표 여백 줄임 (A4 1쪽) · R25 v0.4 D-12 ③ 고정 문구 ％ 전각 하나로 · ④ 備考 ４ 두 줄 · 2026-11-30)
+ * CONTRACT_TOOL v3 — lib/doc.js v0.5 (A-01 R6 v0.1 · R7 v0.2 古着 문구 = 설계서 부록 D-3 · R8 v0.3 품목 5행 이상 = 표 여백 줄임 (A4 1쪽) · R25 v0.4 D-12 ③ 고정 문구 ％ 전각 하나로 · ④ 備考 ４ 두 줄 · R31 v0.5 디자인 A (端正) = PDF · 미리보기 같은 배치 (형님 결정 11-30) · 2026-11-30)
  *
  * 계약서 (売買契約書) 서류 부품:
  *   buildContractModel(input)        입력 → 문서 모델 (계산 · 문구 채우기)
  *   checkContractModel(model)        모델 → 경고 목록 [{code, msg}]
  *   splitByAdvance(input, numbers)   前金率 이 다른 품목 → 계약 여러 장 (KP1 / KP2 꼴)
- *   renderHtml(model)                화면 미리보기 HTML (흰 바탕 고정)
- *   renderDocx(model, assets, lib)   Word (docx@8.5.0 · A-02 v7 디자인) → docx.Document
+ *   renderHtml(model, assets?)       화면 미리보기 HTML (디자인 A · 로고 · 서명 · 도장 · 흰 바탕 고정)
+ *   renderDocx(model, assets, lib)   Word (docx@8.5.0 · 디자인 A · renderHtml 과 같은 viewA 칸) → docx.Document
  *   toDocxBytes(model, assets, lib)  → Promise<Uint8Array>
  *
  * 원칙:
@@ -19,7 +19,7 @@
 (function (root) {
   'use strict';
 
-  var VERSION = '0.4';
+  var VERSION = '0.5';
   var POWERED = '✦ Powered by LEENAI Automation System';
 
   // ── 고정 문구 (옛 판 근거: tool/index.html v2.0 Excel 양식 leftRows · bikoLines · rightRows
@@ -241,54 +241,180 @@
     });
   }
 
-  /** renderHtml(model) v0.1 — 목업 ② 계약서 부분 모양 · 흰 바탕 · 검은 글자 고정 */
-  function renderHtml(m) {
-    var td = 'border:1px solid #999;padding:4px';
-    var rows = m.items.map(function (d) {
-      return '<tr><td style="' + td + ';text-align:center">' + d.no + '</td>' +
-        '<td style="' + td + '">' + esc(d.name) + '</td>' +
-        '<td style="' + td + ';text-align:right">' + comma(d.qtyKg) + ' (' + comma(d.count) + '本)</td>' +
-        '<td style="' + td + ';text-align:right">' + esc(d.price) + '</td>' +
-        '<td style="' + td + '">' + esc(d.condition) + '</td>' +
-        '<td style="' + td + ';text-align:right">' + comma(d.amount) + '</td></tr>';
+  // ── 디자인 A 端正 (R31 · 형님 결정 11-30 · 시안 data\mockup\契約書デザインA_v0.2.dc.html · A4 794×1123px 기준) ──
+  //   renderHtml · renderDocx 가 같은 viewA(m) 칸 정의를 그림 → PDF 와 ② 미리보기가 같은 배치 · 같은 문구
+  //   치수 바꿈: 1px = 15 twip (Word) = 0.75pt · 글자 크기 px × 1.5 = Word half-point
+  var DA = { accent: '1F3A5F', ink: '1C1C1C', sub: '555555', rule: 'C9CED6', addr: '333333', foot: '767676', ph: '9AA3AD' };
+  var SANS_CSS = "'Noto Sans JP','Yu Gothic','YuGothic','Meiryo',sans-serif";
+  var SERIF_CSS = "'Noto Serif JP','Yu Mincho','YuMincho','MS Mincho',serif";
+  var SANS_W = 'Yu Gothic', SERIF_W = 'Yu Mincho';      // Word (游ゴシック / 游明朝 · Noto 없는 PC 대비)
+  var ITEM_HEAD = [['No.', 'c'], ['品名', 'l'], ['数量 (kg)', 'r'], ['本数', 'r'], ['単価 (税抜)', 'r'], ['受渡条件', 'l'], ['金額 (円)', 'r']];
+
+  function jdate(s) {                     // '2026/11/02' → '2026年11月2日' (표시만 · 모델 값 그대로)
+    var p = ymd(s).split('/');
+    return p.length === 3 && /^\d+$/.test(p[0] + p[1] + p[2]) ? Number(p[0]) + '年' + Number(p[1]) + '月' + Number(p[2]) + '日' : String(s || '');
+  }
+  function telFax(o) {
+    return [o.tel ? 'TEL ' + o.tel : '', o.fax ? 'FAX ' + o.fax : ''].filter(Boolean).join('　');
+  }
+  function repLine(b) {                   // 乙 서명 줄 = 사명　代表取締役　이름 (rep 에 직함이 있으면 그대로)
+    var r = String(b.rep || '');
+    if (!r) return b.name || '';
+    return (b.name ? b.name + '　' : '') + (r.indexOf('代表') >= 0 ? r : '代表取締役　' + r);
+  }
+
+  /** viewA(m) — 디자인 A 의 칸 · 글자 (renderHtml · renderDocx 공통 · 모델 값 변경 0) */
+  function viewA(m) {
+    var b = m.buyer || {}, s = m.seller || {};
+    var adv = m.advance;
+    return {
+      // 줄 수 많음 = 줄 간격만 줄임 (R8 dense 방식) — 품목 5행 이상 · 또는 前金 줄 (2줄) 이 붙어 품목 + 2 ≥ 5
+      dense: (m.items || []).length + (adv ? 2 : 0) + (m.tokki ? 2 : 0) >= 5,
+      head: [['契約番号', m.contractNo, 'ln-no'], ['契約日', jdate(m.contractDate), ''], ['Revise', m.reviseDate ? jdate(m.reviseDate) : '—', '']],
+      title: '売買契約書',
+      parties: [
+        { label: '甲（売主）', name: s.name ? s.name + '　御中' : '', lines: [s.address, telFax(s)].filter(Boolean) },
+        { label: '乙（買主）', name: b.name, lines: [(b.zip ? '〒' + b.zip + ' ' : '') + (b.address || ''), telFax(b)].filter(function (x) { return String(x).trim(); }) }
+      ],
+      clause: m.clause,
+      // 甲 · 乙 이름 글자 = 15px · 긴 이름 (지점명 · 御中 포함 19자 이상) = 13.5px (Word 칸 안 한 줄)
+      nameSize: Math.max((s.name || '').length + 3, (b.name || '').length) >= 19 ? 13.5 : 15,
+      amountLabel: '契約金額（税込）',
+      amount: yen(m.total) + ' −',
+      rows: m.items.map(function (d) {
+        return [String(d.no), d.name, comma(d.qtyKg), comma(d.count) + '本', '¥' + d.price, d.condition, comma(d.amount)];
+      }),
+      sum: ['', '合計', comma(m.totalQty), comma(m.totalCount) + '本', '', '', comma(m.subtotal)],
+      totals: [['税抜金額', yen(m.subtotal)], ['消費税（10％）', yen(m.tax)], ['税込金額', yen(m.total)]],
+      conditions: m.conditions.map(function (c) {
+        var lbl = String(c[0]).replace(/[\s　]+/g, '');
+        return {
+          label: lbl,
+          value: lbl === '出荷期限' ? jdate(c[1]) : String(c[1] || ''),
+          adv: lbl === '支払条件' && adv ? [adv.line, '前金 ' + adv.pct + '％（税込）：' + yen(adv.amount)] : null
+        };
+      }),
+      biko: m.biko.slice(),
+      tokki: m.notesRight.concat(m.tokki ? ['', m.tokki] : []),
+      sign: [
+        { label: '甲（売主）', name: s.name || '' },
+        { label: '乙（買主）', name: repLine(b) }
+      ]
+    };
+  }
+
+  // PNG 크기 (IHDR) — 그림 비율 (없으면 null)
+  function pngSize(u8) {
+    try {
+      if (!u8 || u8.length < 24 || u8[1] !== 0x50 || u8[2] !== 0x4E || u8[3] !== 0x47) return null;
+      var w = ((u8[16] << 24) | (u8[17] << 16) | (u8[18] << 8) | u8[19]) >>> 0;
+      var h = ((u8[20] << 24) | (u8[21] << 16) | (u8[22] << 8) | u8[23]) >>> 0;
+      return w > 0 && h > 0 ? { w: w, h: h } : null;
+    } catch (e) { return null; }
+  }
+  function toU8(x) {
+    if (!x) return null;
+    if (typeof Uint8Array !== 'undefined' && x instanceof Uint8Array) return x;
+    if (typeof ArrayBuffer !== 'undefined' && x instanceof ArrayBuffer) return new Uint8Array(x);
+    return null;
+  }
+  function imgUrl(x) {                    // 미리보기용: 문자열 URL 그대로 · 바이트 → data:image/png;base64
+    if (!x) return '';
+    if (typeof x === 'string') return /^(data:image\/|blob:|https?:|\.{0,2}\/)/.test(x) ? x : '';
+    var u8 = toU8(x);
+    if (!u8) return '';
+    var s = '';
+    for (var i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
+    var b64 = typeof btoa === 'function' ? btoa(s) : (typeof Buffer !== 'undefined' ? Buffer.from(u8).toString('base64') : '');
+    return b64 ? 'data:image/png;base64,' + b64 : '';
+  }
+  function imgW(x, h, ratio) {            // 높이 h 에 맞춘 너비 (PNG 비율 · 없으면 ratio)
+    var sz = pngSize(toU8(x));
+    return Math.round(h * (sz ? sz.w / sz.h : ratio));
+  }
+
+  /** renderHtml(model, assets?) v0.5 — 디자인 A · assets = {logo, sign, stamp} (Uint8Array / URL · 없으면 회색 자리) · 흰 바탕 고정 */
+  function renderHtml(m, assets) {
+    assets = assets || {};
+    var v = viewA(m), A = '#' + DA.accent, py = v.dense ? 4 : 7;
+    var k = v.dense ? 0.6 : 1, lh = v.dense ? 1.35 : 1.5;               // dense = 칸 사이 간격 · 줄 높이만 줄임 (Word 와 같은 규칙)
+    function mt(px) { return 'margin-top:' + Math.round(px * k) + 'px'; }
+    var sans = SANS_CSS.replace(/'/g, '&#39;'), serif = SERIF_CSS.replace(/'/g, '&#39;');
+    function pic(k, h, w, alt) {
+      var u = imgUrl(assets[k]);
+      if (u) return '<img class="ln-img-' + k + '" src="' + esc(u) + '" alt="' + alt + '" style="height:' + h + 'px;width:' + w + 'px;display:block">';
+      return '<span class="ln-img-' + k + ' ln-ph" style="display:inline-flex;align-items:center;justify-content:center;height:' + h + 'px;width:' + w + 'px;background:#e5e7eb;color:#' + DA.ph + ';font-size:10px">' + alt + '</span>';
+    }
+    var al = { c: 'center', l: 'left', r: 'right' };
+    var th = ITEM_HEAD.map(function (h, i) {
+      return '<th style="padding:6px 6px;font-weight:500;white-space:nowrap;text-align:' + al[h[1]] + (i === 0 ? ';width:28px' : '') + '">' + h[0] + '</th>';
     }).join('');
-    var b = m.buyer, s = m.seller;
-    var cond = m.conditions.map(function (c) {
-      var hi = c[0] === '支払条件' && m.advance ? ' style="background:#e8f6ea;font-weight:700"' : '';
-      return '<span>' + esc(c[0]) + ':</span><span' + hi + '>' + esc(c[1]) + '</span>';
+    function tds(cells, cls) {
+      return cells.map(function (c, i) {
+        return '<td' + (cls && cls[i] ? ' class="' + cls[i] + '"' : '') + ' style="padding:' + py + 'px 6px;text-align:' + al[ITEM_HEAD[i][1]] + '">' + esc(c) + '</td>';
+      }).join('');
+    }
+    var rows = v.rows.map(function (r) { return '<tr style="border-bottom:1px solid #' + DA.rule + '">' + tds(r) + '</tr>'; }).join('') +
+      '<tr style="border-bottom:1.5px solid #' + DA.ink + ';font-weight:700">' + tds(v.sum, ['', '', 'ln-qty']) + '</tr>';
+    var party = v.parties.map(function (p) {
+      return '<div><div style="font-size:11px;color:' + A + ';font-weight:700;letter-spacing:0.1em">' + p.label + '</div>' +
+        '<div style="margin-top:4px;font-size:' + v.nameSize + 'px;font-weight:700;border-bottom:1px solid #' + DA.ink + ';padding-bottom:3px">' + esc(p.name) + '</div>' +
+        '<div style="margin-top:5px;color:#' + DA.addr + '">' + p.lines.map(esc).join('<br>') + '</div></div>';
     }).join('');
+    var cond = v.conditions.map(function (c) {
+      return '<span style="color:#' + DA.sub + '">' + esc(c.label) + '</span><span>' + esc(c.value) +
+        (c.adv ? '<br><span class="ln-adv">' + esc(c.adv[0]) + '</span><br>' + esc(c.adv[1]) : '') + '</span>';
+    }).join('');
+    function colHead(t) { return '<div style="font-weight:700;color:' + A + ';border-bottom:1px solid ' + A + ';padding-bottom:2px;margin-bottom:5px">' + t + '</div>'; }
+    var logoW = imgW(assets.logo, 38, 311 / 81), signW = imgW(assets.sign, 54, 816 / 435);
     return '' +
-      '<div class="ln-doc" data-doc-version="' + VERSION + '" style="width:100%;max-width:720px;background:#ffffff;color:#1b1b1b;font-family:\'Meiryo\',\'Noto Sans JP\',sans-serif;padding:36px 40px;box-sizing:border-box;font-size:12px;line-height:1.6">' +
-      '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:16px">' +
-      '<div style="font-size:11px">' + esc(b.name) + '<br>TEL: ' + esc(b.tel) + ' FAX: ' + esc(b.fax) + '</div>' +
-      '<div style="font-size:11px;text-align:right">日付: ' + esc(m.contractDate) + '<br>契約番号: <b class="ln-no">' + esc(m.contractNo) + '</b><br>Revise 日付: ' + (esc(m.reviseDate) || '—') + '</div></div>' +
-      '<h2 style="text-align:center;font-size:22px;letter-spacing:8px;margin:14px 0 16px">売買契約書</h2>' +
-      '<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;font-size:11px">' +
-      '<div><b>甲 (売主)</b><br>' + esc(s.name) + '<br>' + esc(s.address) + '<br>TEL ' + esc(s.tel) + ' FAX ' + esc(s.fax) + '</div>' +
-      '<div><b>乙 (買主)</b><br>' + esc(b.name) + '<br>' + esc((b.zip ? '〒' + b.zip + ' ' : '') + b.address) + '<br>TEL ' + esc(b.tel) + ' FAX ' + esc(b.fax) + '</div></div>' +
-      '<p style="margin:14px 0 6px">' + esc(m.clause) + '</p>' +
-      (m.advance ? '<p class="ln-adv" style="margin:0 0 10px;padding:6px 10px;background:#fff4d6;border:1px dashed #c08a00">' + esc(m.advance.line) + '</p>' : '') +
-      '<table style="width:100%;border-collapse:collapse;font-size:11px"><thead><tr style="background:#f0f0f0">' +
-      ['No.', '品名', '数量 (KG)', '単価 (税抜)', '条件', '金額 (JPY)'].map(function (h) { return '<th style="' + td + '">' + h + '</th>'; }).join('') +
-      '</tr></thead><tbody>' + rows +
-      '<tr><td style="' + td + '" colspan="2"><b>合計</b></td><td class="ln-qty" style="' + td + ';text-align:right;background:#e8f6ea"><b>' + comma(m.totalQty) + ' (' + comma(m.totalCount) + '本)</b></td>' +
-      '<td style="' + td + '" colspan="2">税抜 / 消費税(10％) / 税込</td><td class="ln-sum" style="' + td + ';text-align:right">' + comma(m.subtotal) + '<br>' + comma(m.tax) + '<br><b>' + comma(m.total) + '</b></td></tr>' +
-      '</tbody></table>' +
-      '<div style="display:grid;grid-template-columns:90px minmax(0,1fr);gap:2px 8px;margin-top:10px;font-size:11px">' + cond + '</div>' +
-      '<div style="margin-top:6px;font-size:10.5px">' + m.notesRight.map(function (l) { return esc(l) || '&nbsp;'; }).join('<br>') + '</div>' +
-      '<p style="margin:10px 0 2px;font-size:11px"><b>＜備考＞</b></p>' +
-      '<p style="margin:0;font-size:10.5px;line-height:1.5">' + m.biko.map(function (t) { return esc(t).replace(/\n/g, '<br>'); }).join('<br>') + '</p>' +
-      (m.tokki ? '<p style="margin:8px 0 2px;font-size:11px"><b>＜特記事項＞</b></p><p style="margin:0;font-size:10.5px">' + esc(m.tokki) + '</p>' : '') +
-      '<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:18px;font-size:11px">' +
-      '<div>' + esc(b.name) + '<br>' + esc(b.rep) + ' <span style="display:inline-block;width:36px;height:36px;border:2px solid #c0392b;border-radius:50%;vertical-align:middle;color:#c0392b;font-size:9px;text-align:center;line-height:32px">印</span></div>' +
-      '<div>' + esc(s.name) + '<br><span style="color:#777">(署名)</span></div></div>' +
-      '<p style="margin:16px 0 0;font-size:9px;color:#777;text-align:right">' + POWERED + '</p>' +
+      '<div class="ln-doc" data-doc-version="' + VERSION + '" data-design="A" style="width:100%;max-width:794px;min-height:1123px;box-sizing:border-box;padding:44px 52px 32px;background:#ffffff;color:#' + DA.ink + ';font-family:' + sans + ';font-size:12px;line-height:' + lh + ';display:flex;flex-direction:column;text-align:left">' +
+      // 1. 머리
+      '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:16px">' + pic('logo', 38, logoW, 'ロゴ') +
+      '<table style="border-collapse:collapse;font-size:12px">' + v.head.map(function (h) {
+        return '<tr><td style="padding:2px 10px 2px 0;color:#' + DA.sub + '">' + h[0] + '</td><td' + (h[2] ? ' class="' + h[2] + '"' : '') + ' style="padding:2px 0' + (h[2] ? ';font-weight:700;letter-spacing:0.04em' : '') + '">' + esc(h[1]) + '</td></tr>';
+      }).join('') + '</table></div>' +
+      // 2. 제목
+      '<div style="' + mt(18) + ';text-align:center"><div role="heading" aria-level="1" style="margin:0;font-family:' + serif + ';font-weight:700;font-size:30px;line-height:1.3;letter-spacing:0.6em;padding-left:0.6em;color:' + A + '">' + v.title + '</div>' +
+      '<div style="margin:8px auto 0;width:100%;border-top:2px solid ' + A + ';border-bottom:1px solid ' + A + ';height:3px"></div></div>' +
+      // 3. 甲 · 乙
+      '<div style="' + mt(16) + ';display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px">' + party + '</div>' +
+      // 4. 문구
+      '<p style="margin:' + Math.round(14 * k) + 'px 0 0">' + esc(v.clause) + '</p>' +
+      // 5. 契約金額
+      '<div style="' + mt(10) + ';display:flex;align-items:center;justify-content:space-between;border:1.5px solid ' + A + ';padding:' + (v.dense ? 6 : 9) + 'px 16px">' +
+      '<span style="font-weight:700;letter-spacing:0.15em">' + v.amountLabel + '</span>' +
+      '<span class="ln-total" style="font-family:' + serif + ';font-size:24px;font-weight:700;color:' + A + '">' + esc(v.amount) + '</span></div>' +
+      // 6. 품목
+      '<table style="' + mt(12) + ';width:100%;border-collapse:collapse;font-size:12px"><thead><tr style="background:' + A + ';color:#ffffff">' + th + '</tr></thead><tbody>' + rows + '</tbody></table>' +
+      // 7. 합계
+      '<div style="display:flex;justify-content:flex-end;' + mt(6) + '"><table class="ln-sum" style="border-collapse:collapse;font-size:12px;min-width:260px">' +
+      v.totals.map(function (t, i) {
+        var last = i === v.totals.length - 1;
+        return '<tr' + (last ? ' style="border-top:1px solid #' + DA.ink + ';font-weight:700"' : '') + '><td style="padding:' + (last ? '4px 12px 3px 0' : '3px 12px 3px 0;color:#' + DA.sub) + '">' + t[0] + '</td><td style="padding:' + (last ? '4px 0 3px' : '3px 0') + ';text-align:right">' + esc(t[1]) + '</td></tr>';
+      }).join('') + '</table></div>' +
+      // 8. 조건
+      '<div style="' + mt(10) + ';display:grid;grid-template-columns:88px minmax(0,1fr);row-gap:' + (v.dense ? 2 : 4) + 'px;font-size:12px;border-top:1px solid #' + DA.rule + ';padding-top:' + Math.round(10 * k) + 'px">' + cond + '</div>' +
+      // 9. 備考 · 特記事項 (10.5px = 본문 12px 보다 작게)
+      '<div style="' + mt(12) + ';display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:20px;font-size:10.5px">' +
+      '<div class="ln-biko">' + colHead('備考') + '<div style="line-height:' + (v.dense ? 1.4 : 1.55) + ';color:#' + DA.addr + '">' + v.biko.map(function (t) { return esc(t).replace(/\n/g, '<br>'); }).join('<br>') + '</div></div>' +
+      '<div class="ln-tokki">' + colHead('特記事項') + '<div style="line-height:' + (v.dense ? 1.45 : 1.6) + '">' + v.tokki.map(function (l) { return esc(l) || '&nbsp;'; }).join('<br>') + '</div></div></div>' +
+      // 10. 서명
+      '<div style="margin-top:auto;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;padding-top:' + Math.round(14 * k) + 'px">' +
+      '<div style="border-top:1px solid #' + DA.ink + ';padding-top:6px"><div style="font-size:11px;color:#' + DA.sub + '">' + v.sign[0].label + '</div>' +
+      '<div style="font-weight:700;margin-top:2px">' + esc(v.sign[0].name) + '</div>' +
+      '<div style="' + mt(26) + ';display:flex;justify-content:space-between;align-items:flex-end;color:#' + DA.sub + ';font-size:11px"><span>署名</span><span style="width:52px;height:52px;border:1px dashed #' + DA.ph + ';border-radius:50%;display:inline-flex;align-items:center;justify-content:center">印</span></div></div>' +
+      '<div style="border-top:1px solid #' + DA.ink + ';padding-top:6px"><div style="font-size:11px;color:#' + DA.sub + '">' + v.sign[1].label + '</div>' +
+      '<div style="font-weight:700;margin-top:2px">' + esc(v.sign[1].name) + '</div>' +
+      '<div style="margin-top:2px;display:flex;align-items:center;gap:6px">' + pic('sign', 54, signW, '署名') + pic('stamp', 60, 60, '社印') + '</div></div></div>' +
+      // 11. ✦
+      '<div style="' + mt(10) + ';text-align:right;font-size:10px;color:#' + DA.foot + '">' + POWERED + '</div>' +
       '</div>';
   }
 
   /**
-   * renderDocx(model, assets, lib) v0.1 — A-02 CONTRACT_SEND a02-v2.2-final index.html:887-1125 buildContractDoc 의 v7 디자인
-   * assets = {logo, sign, stamp} (Uint8Array · 레포 밖에서 읽음) · lib = window.docx (docx@8.5.0)
+   * renderDocx(model, assets, lib) v0.5 — 디자인 A (renderHtml 과 같은 viewA 칸) · docx@8.5.0
+   * assets = {logo, sign, stamp} (Uint8Array · 레포 밖에서 읽음) · lib = window.docx
    */
   function renderDocx(m, assets, lib) {
     lib = lib || (root && root.docx);
@@ -301,200 +427,181 @@
       TableCell = lib.TableCell, ImageRun = lib.ImageRun, AlignmentType = lib.AlignmentType,
       BorderStyle = lib.BorderStyle, WidthType = lib.WidthType, ShadingType = lib.ShadingType,
       VerticalAlign = lib.VerticalAlign;
-
-    var BLACK = '1A1A1A', DGRAY = '4A4A4A', MGRAY = '888888', LGRAY = 'F5F5F5', XLGRAY = 'EBEBEB',
-      BORDER = 'D1D5DB', WHITE = 'FFFFFF', HILITE = 'E8F6EA', ADVBG = 'FFF4D6';
-    var PAGE_W = 11906, PAGE_H = 16838, MARGIN = 680, CW = PAGE_W - MARGIN * 2;
-
-    function bd(c, s) { return { style: BorderStyle.SINGLE, size: s || 4, color: c || BORDER }; }
+    var v = viewA(m), dense = v.dense, C = DA, WHITE = 'FFFFFF';
+    var PX = 15;                                            // 1px = 15 twip
+    var PAGE_W = 11906, PAGE_H = 16838, MX = 52 * PX, MT = (dense ? 34 : 44) * PX, MB = (dense ? 24 : 32) * PX, CW = PAGE_W - MX * 2;
+    var LH = dense ? 1.3 : 1.4;                           // 본문 줄 높이 (시안 1.5 보다 조금 줄임 · A4 1쪽)
+    function hp(px) { return Math.round(px * 1.5); }        // 글자 px → half-point
+    function bd(c, eighth) { return { style: BorderStyle.SINGLE, size: eighth || 6, color: c }; }
     function nob() { return { style: BorderStyle.NONE, size: 0, color: WHITE }; }
     var NOB = { top: nob(), bottom: nob(), left: nob(), right: nob(), insideHorizontal: nob(), insideVertical: nob() };
+    var CNOB = { top: nob(), bottom: nob(), left: nob(), right: nob() };
     function tx(t, o) {
       o = o || {};
-      return new TextRun({ text: String(t == null ? '' : t), font: 'Meiryo', size: o.size || 16, bold: !!o.bold, color: o.color || BLACK });
+      var r = { text: String(t == null ? '' : t), font: o.font || SANS_W, size: hp(o.px || 12), bold: !!o.bold, color: o.color || C.ink };
+      if (o.cs) r.characterSpacing = o.cs;
+      if (o.br) r.break = 1;
+      return new TextRun(r);
     }
+    // 글자 단락 = 줄 높이 정확히 (px × lh) · 그림 단락 = auto
     function pr(ch, o) {
       o = o || {};
-      var p = { children: ch, spacing: Object.assign({ before: 0, after: 0 }, o.spacing || {}) };
-      if (o.alignment) p.alignment = o.alignment;
-      if (o.shading) p.shading = o.shading;
+      var sp = { before: Math.round((o.before || 0) * PX), after: Math.round((o.after || 0) * PX) };
+      if (!o.img) { sp.line = Math.round((o.px || 12) * (o.lh || LH) * PX); sp.lineRule = 'exact'; }
+      var p = { children: ch, spacing: sp, autoSpaceEastAsianText: false };   // Word 숫자 ↔ 일본어 자동 공백 끔 (시안 · 미리보기와 같게)
+      if (o.align) p.alignment = o.align;
       if (o.border) p.border = o.border;
+      if (o.indent) p.indent = o.indent;
       return new Paragraph(p);
     }
-    function ep(h) { return pr([tx('', { size: h || 2 })]); }
-    function mkC(ch, w, o) {
+    function gap(px) { return pr([tx('', { px: 2 })], { px: px, lh: 1 }); }      // 빈 단락 높이 = px
+    function cell(ch, w, o) {
       o = o || {};
-      return new TableCell({
-        children: ch, width: w ? { size: w, type: WidthType.DXA } : undefined,
-        shading: o.bg ? { fill: o.bg, type: ShadingType.CLEAR } : undefined,
-        borders: o.borders || NOB, verticalAlign: o.va || VerticalAlign.CENTER,
-        margins: { top: 50, bottom: 50, left: 120, right: 120 }, columnSpan: o.span || 1
-      });
+      var mg = o.mar || [0, 0, 0, 0];
+      var c = { children: ch, width: { size: w, type: WidthType.DXA }, borders: o.borders || CNOB,
+        verticalAlign: o.va || VerticalAlign.TOP,
+        margins: { top: mg[0] * PX, right: mg[1] * PX, bottom: mg[2] * PX, left: mg[3] * PX } };
+      if (o.bg) c.shading = { fill: o.bg, type: ShadingType.CLEAR, color: 'auto' };
+      if (o.rowSpan) c.rowSpan = o.rowSpan;
+      return new TableCell(c);
     }
-    function tbl(cw, rows, borders) {
-      return new Table({ width: { size: CW, type: WidthType.DXA }, columnWidths: cw, rows: rows, borders: borders || NOB });
+    function tbl(cw, rows, o) {
+      o = o || {};
+      var w = cw.reduce(function (a, b) { return a + b; }, 0);
+      var t = { width: { size: w, type: WidthType.DXA }, columnWidths: cw, rows: rows, borders: o.borders || NOB };
+      if (lib.TableLayoutType) t.layout = lib.TableLayoutType.FIXED;
+      if (o.indent) t.indent = { size: o.indent, type: WidthType.DXA };
+      return new Table(t);
     }
-    var b = m.buyer, s = m.seller;
     var children = [];
 
-    // 여백 = A-02 보다 조금 좁힘 (前金 줄 · 合計 줄 · 備考７ 이 늘어도 A4 1쪽 · R6 Word 변환으로 확인)
-    // 1. 머리 (로고 · 日付 · 契約番号 · Revise)
-    var hL = Math.round(CW * 0.5), hR = CW - hL;
-    var head = [
-      pr([tx('日　　付：', { size: 15, color: MGRAY }), tx(m.contractDate, { size: 15, bold: true })], { alignment: AlignmentType.RIGHT, spacing: { after: 40 } }),
-      pr([tx('契約番号：', { size: 15, color: MGRAY }), tx(m.contractNo, { size: 15, bold: true })], { alignment: AlignmentType.RIGHT, spacing: { after: 40 } })
-    ];
-    if (m.reviseDate) head.push(pr([tx('Revise 日付：', { size: 15, color: MGRAY }), tx(m.reviseDate, { size: 15, bold: true })], { alignment: AlignmentType.RIGHT, spacing: { after: 60 } }));
-    children.push(tbl([hL, hR], [new TableRow({ children: [
-      mkC([pr([new ImageRun({ data: assets.logo, transformation: { width: 210, height: 55 } })], { spacing: { after: 40 } })], hL),
-      mkC(head, hR)
-    ] })], Object.assign({}, NOB, { bottom: bd(BORDER, 6) })));
+    // 1. 머리 — 왼쪽 로고 (높이 38px) · 오른쪽 契約番号 / 契約日 / Revise
+    var logoH = 38, logoW = imgW(assets.logo, logoH, 311 / 81);
+    var hLab = 70 * PX, hVal = 150 * PX, hLogo = CW - hLab - hVal;
+    children.push(tbl([hLogo, hLab, hVal], v.head.map(function (h, i) {
+      var cs = [];
+      if (i === 0) cs.push(cell([pr([new ImageRun({ data: assets.logo, transformation: { width: logoW, height: logoH } })], { img: true })], hLogo, { rowSpan: 3 }));
+      cs.push(cell([pr([tx(h[0], { color: C.sub })])], hLab, { mar: [2, 10, 2, 0] }));
+      cs.push(cell([pr([tx(h[1], { bold: i === 0, cs: i === 0 ? 8 : 0 })])], hVal, { mar: [2, 0, 2, 0] }));
+      return new TableRow({ children: cs });
+    })));
 
-    // 2. 제목
-    children.push(pr([tx('売　買　契　約　書', { size: 32, bold: true, color: WHITE })], {
-      alignment: AlignmentType.CENTER, spacing: { before: 80, after: 80 }, shading: { fill: BLACK, type: ShadingType.CLEAR }
+    // 2. 제목 (명조 · 글자 사이 0.6em · 아래 두 줄 괘선 = 굵은 2 + 가는 1)
+    children.push(pr([tx(v.title, { font: SERIF_W, px: 30, bold: true, color: C.accent, cs: 18 * PX })], {
+      align: AlignmentType.CENTER, px: 30, lh: 1.3, before: dense ? 10 : 18, indent: { left: 18 * PX }
     }));
+    children.push(pr([tx('', { px: 2 })], { px: 8, lh: 1,
+      border: { bottom: { style: BorderStyle.THICK_THIN_SMALL_GAP || BorderStyle.DOUBLE, size: 12, color: C.accent, space: 0 } } }));
 
-    // 3. 甲 · 乙
-    var pW = Math.round((CW - 160) / 2);
-    function party(badge, role, name, lines, bg) {
-      return mkC([
-        pr([tx(badge + '（' + role + '）', { size: 14, bold: true, color: WHITE })], { spacing: { before: 40, after: 40 }, shading: { fill: bg, type: ShadingType.CLEAR } }),
-        pr([tx(name, { size: 19, bold: true })], { spacing: { before: 40, after: 25 } })
-      ].concat(lines.map(function (l) { return pr([tx(l, { size: 13, color: DGRAY })], { spacing: { after: 18 } }); })).concat([ep(4)]),
-      pW, { bg: LGRAY, va: VerticalAlign.TOP, borders: { top: bd(bg, 10), bottom: bd(BORDER, 4), left: bd(BORDER, 4), right: bd(BORDER, 4) } });
+    // 3. 甲 · 乙 (사명 아래 밑줄 · 주소 · TEL/FAX)
+    var pG = 24 * PX, pW = Math.round((CW - pG) / 2), pW2 = CW - pW - pG;
+    function partyCell(p, w) {
+      return cell([
+        pr([tx(p.label, { px: 11, bold: true, color: C.accent, cs: 15 })], { px: 11 }),
+        pr([tx(p.name, { px: v.nameSize, bold: true })], { px: 15, before: 4, border: { bottom: { style: BorderStyle.SINGLE, size: 6, color: C.ink, space: 2 } } })
+      ].concat(p.lines.map(function (l, i) { return pr([tx(l, { color: C.addr })], { before: i ? 0 : 5 }); })), w);
     }
-    children.push(tbl([pW, 160, pW], [new TableRow({ children: [
-      party('甲', '売主', s.name, [s.address, 'TEL: ' + s.tel + '　FAX: ' + s.fax].filter(Boolean), BLACK),
-      mkC([ep()], 160),
-      party('乙', '買主', b.name, [(b.zip ? '〒' + b.zip + ' ' : '') + b.address, 'TEL: ' + b.tel + '　FAX: ' + b.fax], DGRAY)
+    children.push(gap(dense ? 10 : 16));
+    children.push(tbl([pW, pG, pW2], [new TableRow({ children: [partyCell(v.parties[0], pW), cell([pr([tx('')])], pG), partyCell(v.parties[1], pW2)] })]));
+
+    // 4. 문구
+    children.push(pr([tx(v.clause)], { before: dense ? 10 : 14 }));
+    children.push(gap(dense ? 6 : 10));
+
+    // 5. 契約金額（税込） 테두리 박스
+    var aL = Math.round(CW * 0.45), aR = CW - aL, AB = bd(C.accent, 9), apad = dense ? 6 : 9;
+    children.push(tbl([aL, aR], [new TableRow({ children: [
+      cell([pr([tx(v.amountLabel, { bold: true, cs: 27 })])], aL, { va: VerticalAlign.CENTER, mar: [apad, 0, apad, 16], borders: { top: AB, bottom: AB, left: AB, right: nob() } }),
+      cell([pr([tx(v.amount, { font: SERIF_W, px: 24, bold: true, color: C.accent })], { px: 24, lh: 1.25, align: AlignmentType.RIGHT })], aR, { va: VerticalAlign.CENTER, mar: [apad, 16, apad, 0], borders: { top: AB, bottom: AB, left: nob(), right: AB } })
     ] })]));
-    children.push(pr([tx(m.clause, { size: 15, color: MGRAY })], { spacing: { before: 80, after: 60 } }));
+    children.push(gap(dense ? 8 : 12));
 
-    // 3-1. 前金 줄 (있을 때만 · 옛 판에는 없음 → 목업 ② · KOKUSAI 사례)
-    if (m.advance) {
-      children.push(pr([tx(m.advance.line, { size: 15, bold: true })], {
-        spacing: { before: 0, after: 60 }, shading: { fill: ADVBG, type: ShadingType.CLEAR }
-      }));
+    // 6. 품목 표 (머리 남색 · 合計 굵게)
+    var cw = [36, 0, 84, 52, 78, 120, 96].map(function (x) { return x * PX; });
+    cw[1] = CW - cw.reduce(function (a, b) { return a + b; }, 0);
+    var AL = { c: AlignmentType.CENTER, l: AlignmentType.LEFT, r: AlignmentType.RIGHT };
+    var py = dense ? 3 : 6, hpy = dense ? 4 : 6;
+    var headRow = new TableRow({ tableHeader: true, children: ITEM_HEAD.map(function (h, i) {
+      var HB = bd(C.accent, 4);           // 같은 남색 테두리 = PDF 에서 칸 사이 흰 이음매 안 보이게
+      return cell([pr([tx(h[0], { color: WHITE })], { align: AL[h[1]] })], cw[i], { bg: C.accent, va: VerticalAlign.CENTER, mar: [hpy, 6, hpy, 6],
+        borders: { top: HB, bottom: HB, left: HB, right: HB } });
+    }) });
+    function itemRow(cells, last) {
+      var bb = last ? bd(C.ink, 9) : bd(C.rule, 6);
+      return new TableRow({ children: cells.map(function (t, i) {
+        return cell([pr([tx(t, { bold: last })], { align: AL[ITEM_HEAD[i][1]] })], cw[i], { va: VerticalAlign.CENTER, mar: [py, 6, py, 6],
+          borders: { top: nob(), left: nob(), right: nob(), bottom: bb } });
+      }) });
     }
+    children.push(tbl(cw, [headRow].concat(v.rows.map(function (r) { return itemRow(r, false); }), [itemRow(v.sum, true)])));
 
-    // 4. 품목 표 (행 수 제한 없음 · 옛 판 slice(0,6) 안 옮김) + 合計 줄 (실제 합)
-    var cNo = 400, cNm = 3000, cQty = 1900, cCnt = 900, cPrc = 950, cCnd = 1700;
-    var cAmt = CW - cNo - cNm - cQty - cCnt - cPrc - cCnd;
-    var rowBd = { top: nob(), bottom: bd(BORDER, 2), left: nob(), right: nob() };
-    var hdrBd = { top: bd(BLACK, 10), bottom: bd(DGRAY, 6), left: nob(), right: nob() };
-    // v0.3 (R8): 품목 5행 이상이면 표 칸 위아래 여백 · 쪽 위아래 여백 · 서명 그림을 줄여 A4 1쪽에 맞춤
-    //   (6행 + 前金 에서 ✦ 줄이 2쪽으로 넘쳤음 · Word 변환으로 확인) · 4행 이하는 v0.2 그대로
-    var dense = m.items.length >= 5, padY = dense ? 15 : 45, padT = dense ? 20 : 35, padH = dense ? 50 : 80;
-    var marginY = dense ? 450 : MARGIN, signH = dense ? 56 : 70, stampW = dense ? 56 : 68;
-    function hC(t, w, a) {
-      return new TableCell({ children: [pr([tx(t, { size: 15, bold: true })], { alignment: a || AlignmentType.CENTER })],
-        width: { size: w, type: WidthType.DXA }, shading: { fill: LGRAY, type: ShadingType.CLEAR }, borders: hdrBd,
-        margins: { top: padH, bottom: padH, left: 100, right: 100 } });
-    }
-    function dC(t, w, a, bg, c, bold) {
-      return new TableCell({ children: [pr([tx(t, { size: 15, color: c || BLACK, bold: bold })], { alignment: a || AlignmentType.LEFT })],
-        width: { size: w, type: WidthType.DXA }, shading: { fill: bg || WHITE, type: ShadingType.CLEAR }, borders: rowBd,
-        margins: { top: padY, bottom: padY, left: 100, right: 100 } });
-    }
-    var itemRows = m.items.map(function (d, i) {
-      var bg = i % 2 ? XLGRAY : WHITE;
+    // 7. 오른쪽 작은 합계 표
+    var tW = 260 * PX, tL = 110 * PX, tR = tW - tL;
+    children.push(gap(dense ? 4 : 6));
+    children.push(tbl([tL, tR], v.totals.map(function (t, i) {
+      var last = i === v.totals.length - 1;
+      var b = { top: last ? bd(C.ink, 6) : nob(), bottom: nob(), left: nob(), right: nob() };
       return new TableRow({ children: [
-        dC(String(d.no), cNo, AlignmentType.CENTER, bg, MGRAY),
-        dC(d.name, cNm, AlignmentType.LEFT, bg),
-        dC(comma(d.qtyKg) + ' KG', cQty, AlignmentType.RIGHT, bg),
-        dC(comma(d.count) + '本', cCnt, AlignmentType.CENTER, bg),
-        dC('¥' + d.price, cPrc, AlignmentType.RIGHT, bg),
-        dC(d.condition, cCnd, AlignmentType.CENTER, bg),
-        dC(yen(d.amount), cAmt, AlignmentType.RIGHT, bg, DGRAY)
+        cell([pr([tx(t[0], { color: last ? C.ink : C.sub, bold: last })])], tL, { borders: b, mar: [last ? 4 : 3, 12, 3, 0] }),
+        cell([pr([tx(t[1], { bold: last })], { align: AlignmentType.RIGHT })], tR, { borders: b, mar: [last ? 4 : 3, 0, 3, 0] })
       ] });
-    });
-    var sumRow = new TableRow({ children: [
-      dC('', cNo, AlignmentType.CENTER, HILITE),
-      dC('合計', cNm, AlignmentType.LEFT, HILITE, BLACK, true),
-      dC(comma(m.totalQty) + ' KG', cQty, AlignmentType.RIGHT, HILITE, BLACK, true),
-      dC(comma(m.totalCount) + '本', cCnt, AlignmentType.CENTER, HILITE, BLACK, true),
-      dC('', cPrc, AlignmentType.RIGHT, HILITE),
-      dC('', cCnd, AlignmentType.CENTER, HILITE),
-      dC(yen(m.subtotal), cAmt, AlignmentType.RIGHT, HILITE, BLACK, true)
-    ] });
-    children.push(tbl([cNo, cNm, cQty, cCnt, cPrc, cCnd, cAmt], [new TableRow({ children: [
-      hC('No', cNo), hC('品名', cNm, AlignmentType.LEFT), hC('数量(KG)', cQty), hC('本数', cCnt),
-      hC('単価', cPrc), hC('条件', cCnd), hC('金額(JPY)', cAmt)
-    ] })].concat(itemRows, [sumRow])));
+    }), { indent: CW - tW }));
 
-    // 5. 税抜 · 税 · 税込
-    var totW = Math.round(CW * 0.35), tLW = Math.round(totW * 0.52), tRW = totW - tLW;
-    function tRow(lbl, val, dark) {
-      var cell = function (t, w, sz, c) {
-        return new TableCell({ children: [pr([tx(t, { size: sz, color: dark ? WHITE : c, bold: dark })], { alignment: AlignmentType.RIGHT })],
-          width: { size: w, type: WidthType.DXA }, shading: { fill: dark ? BLACK : 'FAFAFA', type: ShadingType.CLEAR },
-          borders: { top: nob(), bottom: bd(BORDER, 2), left: nob(), right: nob() }, margins: { top: padT, bottom: padT, left: 100, right: 100 } });
-      };
-      return new TableRow({ children: [cell(lbl, tLW, 14, MGRAY), cell(val, tRW, dark ? 16 : 15, BLACK)] });
-    }
-    children.push(new Table({ width: { size: totW, type: WidthType.DXA }, columnWidths: [tLW, tRW], borders: NOB,
-      indent: { size: CW - totW, type: WidthType.DXA },
-      rows: [tRow('税抜き', yen(m.subtotal)), tRow('消費税(10％)', yen(m.tax)), tRow('税込み', yen(m.total), true)] }));
-    if (m.advance) {
-      children.push(pr([tx('前金 ' + m.advance.pct + '％（税込）：' + yen(m.advance.amount), { size: 14, bold: true, color: DGRAY })],
-        { alignment: AlignmentType.RIGHT, spacing: { before: 40, after: 0 } }));
-    }
+    // 8. 조건 칸 (前金 계약 = 支払条件 아래 前金 줄)
+    var kL = 88 * PX, kR = CW - kL, k1 = dense ? 6 : 10, kB = dense ? 2 : 4;
+    children.push(gap(dense ? 6 : 10));
+    children.push(tbl([kL, kR], v.conditions.map(function (c, i) {
+      var b = { top: i === 0 ? bd(C.rule, 6) : nob(), bottom: nob(), left: nob(), right: nob() };
+      var val = [pr([tx(c.value)])];
+      if (c.adv) val.push(pr([tx(c.adv[0])]), pr([tx(c.adv[1])]));
+      return new TableRow({ children: [
+        cell([pr([tx(c.label, { color: C.sub })])], kL, { borders: b, mar: [i === 0 ? k1 : 0, 0, kB, 0] }),
+        cell(val, kR, { borders: b, mar: [i === 0 ? k1 : 0, 0, kB, 0] })
+      ] });
+    })));
 
-    // 6. 조건 (왼쪽) · 韓国向け · 写真お送り先 (오른쪽)
-    var cLW = Math.round(CW * 0.62), cRW = CW - cLW;
-    var cLines = m.conditions.map(function (c) {
-      return pr([tx(c[0] + '：', { size: 15, bold: true }), tx(c[1], { size: 15, color: DGRAY })], { spacing: { after: 14 } });
-    });
-    var rLines = m.notesRight.map(function (l) {
-      var head2 = l.indexOf('＊') === 0;
-      return pr([tx(l, { size: head2 ? 15 : 14, bold: head2, color: head2 ? BLACK : DGRAY })], { spacing: { after: 18 } });
-    });
-    children.push(tbl([cLW, cRW], [new TableRow({ children: [
-      mkC([ep(4)].concat(cLines, [ep(4)]), cLW, { bg: 'FAFAFA', va: VerticalAlign.TOP }),
-      mkC([ep(4)].concat(rLines, [ep(4)]), cRW, { bg: 'F9F9F9', va: VerticalAlign.TOP })
-    ] })], Object.assign({}, NOB, { top: bd(BORDER, 6), bottom: bd(BORDER, 4), left: bd(BORDER, 4), right: bd(BORDER, 4), insideVertical: bd(BORDER, 4) })));
-
-    // 7. 備考 · 特記事項
-    var bLW = Math.round(CW * 0.58), bRW = CW - bLW;
-    function bikoRuns(t) {                 // '\n' → 같은 단락 안 줄 바꿈 (TextRun break)
-      return String(t).split('\n').map(function (ln, i) {
-        return new TextRun({ text: ln, font: 'Meiryo', size: 14, color: DGRAY, break: i ? 1 : 0 });
-      });
+    // 9. 備考 (1.6) · 特記事項 (1) — 10.5px = 본문 12px 보다 작게
+    var bG = 20 * PX, bL = Math.round((CW - bG) * 1.6 / 2.6), bR = CW - bG - bL, SM = 10.5;
+    function colHead(t) {
+      return pr([tx(t, { px: SM, bold: true, color: C.accent })], { px: SM, after: 5, border: { bottom: { style: BorderStyle.SINGLE, size: 6, color: C.accent, space: 1 } } });
     }
-    children.push(tbl([bLW, bRW], [new TableRow({ children: [
-      mkC([pr([tx('＜備考＞', { size: 15, bold: true })], { spacing: { before: 50, after: 20 } })]
-        .concat(m.biko.map(function (t) { return pr(bikoRuns(t), { spacing: { after: 4 } }); }), [ep(4)]),
-        bLW, { va: VerticalAlign.TOP }),
-      mkC([pr([tx('＜特記事項＞', { size: 15, bold: true })], { spacing: { before: 50, after: 20 } }),
-        pr([tx(m.tokki, { size: 14, color: DGRAY })], { spacing: { after: 10 } }), ep(4)],
-        bRW, { va: VerticalAlign.TOP, borders: { top: nob(), bottom: nob(), left: bd(BORDER, 4), right: nob() } })
-    ] })], Object.assign({}, NOB, { bottom: bd(BORDER, 4), left: bd(BORDER, 4), right: bd(BORDER, 4) })));
-
-    // 8. 서명란 (甲 = 빈칸 · 乙 = 대표자 + 서명 + 도장) — 甲 빈 줄은 ep(4) (A-02 ep(80) 은 前金 줄 · 合計 줄이 늘면 ✦ 가 2쪽으로 넘침 · 줄 높이는 乙 이미지가 정함)
-    function signBlock(badge, role, name, hasSign) {
-      return mkC([
-        pr([tx(badge + '（' + role + '）', { size: 14, bold: true, color: WHITE })], { spacing: { before: 40, after: 40 }, shading: { fill: badge === '甲' ? BLACK : DGRAY, type: ShadingType.CLEAR } }),
-        pr([tx(name, { size: 19, bold: true })], { spacing: { before: 40, after: 16 } })
-      ].concat(hasSign ? [
-        pr([tx(b.rep, { size: 14, color: DGRAY })], { spacing: { after: 20 } }),
-        pr([new ImageRun({ data: assets.sign, transformation: { width: Math.round(130 * signH / 70), height: signH } }),
-          new ImageRun({ data: assets.stamp, transformation: { width: stampW, height: stampW } })], { alignment: AlignmentType.LEFT, spacing: { after: 10 } })
-      ] : [ep(4)]).concat([ep(4)]), pW, { va: VerticalAlign.TOP });
+    function smallLines(t, color, lh) {        // '\n' = 같은 단락 안 줄 바꿈
+      var L = String(t).split('\n');
+      return pr(L.map(function (ln, i) { return tx(ln, { px: SM, color: color, br: i > 0 }); }), { px: SM, lh: lh });
     }
-    children.push(tbl([pW, 160, pW], [new TableRow({ children: [
-      signBlock('甲', '売主', s.name, false), mkC([ep()], 160), signBlock('乙', '買主', b.name, true)
+    children.push(gap(dense ? 8 : 12));
+    children.push(tbl([bL, bG, bR], [new TableRow({ children: [
+      cell([colHead('備考')].concat(v.biko.map(function (t) { return smallLines(t, C.addr, dense ? 1.4 : 1.5); })), bL),
+      cell([pr([tx('')])], bG),
+      cell([colHead('特記事項')].concat(v.tokki.map(function (t) { return smallLines(t, C.ink, dense ? 1.45 : 1.55); })), bR)
     ] })]));
 
-    // 9. ✦
-    children.push(pr([tx(POWERED, { size: 12, color: 'BBBBBB' })], {
-      alignment: AlignmentType.RIGHT, border: { top: { style: BorderStyle.SINGLE, size: 2, color: 'EEEEEE' } }, spacing: { before: 60 }
-    }));
+    // 10. 서명 — 甲 (사명 · 署名 · 印) / 乙 (사명 代表取締役 이름 · 서명 · 도장 그림)
+    var sH = dense ? 46 : 54, stH = dense ? 52 : 60, sW = imgW(assets.sign, sH, 816 / 435);
+    var TOPB = { top: bd(C.ink, 6), bottom: nob(), left: nob(), right: nob() };
+    var iL = Math.round(pW * 0.6), iR = pW - iL;
+    var inner = tbl([iL, iR], [new TableRow({ children: [
+      cell([pr([tx('署名', { px: 11, color: C.sub })], { px: 11 })], iL, { va: VerticalAlign.BOTTOM }),
+      cell([pr([tx('㊞', { px: 40, color: C.ph })], { px: 40, lh: 1.1, align: AlignmentType.RIGHT })], iR, { va: VerticalAlign.BOTTOM })
+    ] })]);
+    children.push(gap(dense ? 10 : 18));
+    children.push(tbl([pW, pG, pW2], [new TableRow({ children: [
+      cell([pr([tx(v.sign[0].label, { px: 11, color: C.sub })], { px: 11 }), pr([tx(v.sign[0].name, { bold: true })], { before: 2 }),
+        gap(dense ? 4 : 10), inner, gap(1)], pW, { borders: TOPB, mar: [6, 0, 0, 0] }),
+      cell([pr([tx('')])], pG),
+      cell([pr([tx(v.sign[1].label, { px: 11, color: C.sub })], { px: 11 }), pr([tx(v.sign[1].name, { bold: true })], { before: 2 }),
+        pr([new ImageRun({ data: assets.sign, transformation: { width: sW, height: sH } }), tx('　', { px: 6 }),
+          new ImageRun({ data: assets.stamp, transformation: { width: stH, height: stH } })], { img: true, before: 2 })], pW2, { borders: TOPB, mar: [6, 0, 0, 0] })
+    ] })]));
+
+    // 11. ✦
+    children.push(pr([tx(POWERED, { px: 10, color: C.foot })], { px: 10, align: AlignmentType.RIGHT, before: dense ? 6 : 10 }));
 
     return new lib.Document({
       creator: 'LEENAI CONTRACT_TOOL v3 doc.js v' + VERSION,
       title: '売買契約書 ' + m.contractNo,
-      sections: [{ properties: { page: { size: { width: PAGE_W, height: PAGE_H }, margin: { top: marginY, right: MARGIN, bottom: marginY, left: MARGIN } } }, children: children }]
+      styles: { default: { document: { run: { font: SANS_W, size: hp(12) } } } },
+      sections: [{ properties: { page: { size: { width: PAGE_W, height: PAGE_H }, margin: { top: MT, right: MX, bottom: MB, left: MX, header: 0, footer: 0 } } }, children: children }]
     });
   }
 
@@ -510,7 +617,7 @@
     VERSION: VERSION, POWERED: POWERED, TEXT: TEXT,
     buildContractModel: buildContractModel, checkContractModel: checkContractModel,
     splitByAdvance: splitByAdvance, renderHtml: renderHtml, renderDocx: renderDocx, toDocxBytes: toDocxBytes,
-    _payPct: payPct, _lineAmount: lineAmount
+    _payPct: payPct, _lineAmount: lineAmount, _viewA: viewA, _jdate: jdate
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   if (root) root.LEENAI_DOC = API;
