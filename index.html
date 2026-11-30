@@ -1002,7 +1002,7 @@ function renderStep12_DetailConfirm() {
 }
 
 function removeDetail(i) { S.details.splice(i,1); renderStep(); }
-// v2.0.6: 品目確認 から 戻る と、最後に確定した品目を 条件 の入力に戻す (入力値そのまま · 次へ で確定し直すので二重登録しない)
+// v2.0.6: 品目確認 から 戻る と、最後に入れた品目を 条件 の入力に戻す (入力値そのまま · 次へ で入れ直すので二重登録しない)
 function reopenLastDetail() { if (!S.currentDetail && S.details.length) S.currentDetail = S.details.pop(); }
 
 function renderStep13_ContractNo() {
