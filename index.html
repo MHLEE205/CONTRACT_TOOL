@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- CONTRACT_TOOL v2.0.5 · 2026-11-30 · ✦ Powered by LEENAI Automation System -->
+<!-- CONTRACT_TOOL v2.0.6 · 2026-11-30 · ✦ Powered by LEENAI Automation System -->
 <html lang="ja" data-theme="dark">
 <head>
 <meta charset="UTF-8">
@@ -319,7 +319,7 @@ async function startTool() {
 LEENAI.init({
   sys:     'A-01',
   name:    '契約入力アシスタント',
-  version: '2.0.5',
+  version: '2.0.6',
   date:    '2026-11-30',
   desc:    'Dataverse連携で購買契約書を自動作成します',
   onReady: startTool,
@@ -557,17 +557,26 @@ function renderStep2_ReviseNo() {
     <div class="step-question">変更する契約番号を入力してください</div>
     <div class="step-hint">Dataverseから内容を自動読み込みします。</div>
     <input class="text-input" id="reviseNoInp" placeholder="例: LR-2604KN4" value="${S.reviseNo}"
-      oninput="S.reviseNo=this.value.toUpperCase();setBtnDisabled('reviseLoadBtn',!S.reviseNo)" style="font-weight:700;font-size:16px;letter-spacing:1px;">
+      oninput="S.reviseNo=this.value.toUpperCase();setBtnDisabled('reviseLoadBtn',!S.reviseNo);showReviseInfo()" style="font-weight:700;font-size:16px;letter-spacing:1px;">
     <div class="chip-label" style="margin-top:8px;">最近の契約</div>
     <div class="recent-chips">
-      ${recent.map(r => `<div class="chip" onclick="S.reviseNo='${r}';document.getElementById('reviseNoInp').value='${r}';setBtnDisabled('reviseLoadBtn',false);">${r}</div>`).join('')}
+      ${recent.map(r => `<div class="chip" onclick="S.reviseNo='${r}';document.getElementById('reviseNoInp').value='${r}';setBtnDisabled('reviseLoadBtn',false);showReviseInfo();">${r}</div>`).join('')}
     </div>
-    ${S.reviseNo ? `<div class="info-box">📂「${S.reviseNo}」の内容を読み込みます</div>` : ''}
+    <div class="info-box" id="reviseInfo" style="${S.reviseNo ? '' : 'display:none;'}">${S.reviseNo ? reviseInfoText() : ''}</div>
     <div class="nav-row">
       <button class="btn-back" onclick="prevStep()">← 戻る</button>
       <button class="btn-next" id="reviseLoadBtn" onclick="loadRevise()" ${!S.reviseNo?'disabled':''}>読み込む →</button>
     </div>
   </div>`;
+}
+
+// v2.0.6: 「📂 …の内容を読み込みます」 は常に描いておき、番号入力・チップのたびに表示/非表示を更新 (文言同じ)
+function reviseInfoText() { return `📂「${S.reviseNo}」の内容を読み込みます`; }
+function showReviseInfo() {
+  const el = document.getElementById('reviseInfo');
+  if (!el) return;
+  el.textContent = S.reviseNo ? reviseInfoText() : '';
+  el.style.display = S.reviseNo ? '' : 'none';
 }
 
 async function loadRevise() {
@@ -988,11 +997,13 @@ function renderStep12_DetailConfirm() {
       <span style="font-weight:700;font-size:15px;">¥${subtotal.toLocaleString()}</span>
     </div>
     <button class="opt-btn" style="width:100%;border-style:dashed;color:var(--accent);margin-bottom:12px;" onclick="S.currentDetail=newDetail();S.step=${S.step-4};renderStep()">＋ 品目を追加する</button>
-    <div class="nav-row"><button class="btn-back" onclick="prevStep()">← 戻る</button><button class="btn-next" onclick="nextStep()" ${S.details.length===0?'disabled':''}>次へ →</button></div>
+    <div class="nav-row"><button class="btn-back" onclick="reopenLastDetail();prevStep()">← 戻る</button><button class="btn-next" onclick="nextStep()" ${S.details.length===0?'disabled':''}>次へ →</button></div>
   </div>`;
 }
 
 function removeDetail(i) { S.details.splice(i,1); renderStep(); }
+// v2.0.6: 品目確認 から 戻る と、最後に確定した品目を 条件 の入力に戻す (入力値そのまま · 次へ で確定し直すので二重登録しない)
+function reopenLastDetail() { if (!S.currentDetail && S.details.length) S.currentDetail = S.details.pop(); }
 
 function renderStep13_ContractNo() {
   // v2.0.5: 手入力の番号は 戻る → 次へ で再描画しても保持 (同じモード・同じ業者の間だけ)。📋 は自動採番のまま
