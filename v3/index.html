@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- CONTRACT_TOOL v3/ · 3.1.0-dev.2 · 2026-12-01 · ③ 契約入力 (開発版 · COMPASS 登録 = ドライラン) · ④ 契約書・送付 ① 一覧 (まとめて承認 · PDF 作成 · 手動送付) · ② 確認・承認 · ③ メール確認・送付 (リリース候補 rc.6 と同じ · 社員メニュー未接続) · ✦ Powered by LEENAI Automation System -->
+<!-- CONTRACT_TOOL v3/ · 3.1.0-dev.3 · 2026-12-01 · ③ 契約入力 (開発版 · COMPASS 登録 = ドライラン) · ④ 契約書・送付 ① 一覧 (まとめて承認 · PDF 作成 · 手動送付) · ② 確認・承認 · ③ メール確認・送付 (リリース候補 rc.6 と同じ · 社員メニュー未接続) · ✦ Powered by LEENAI Automation System -->
 <html lang="ja" data-theme="dark">
 <head>
 <meta charset="UTF-8">
@@ -276,7 +276,7 @@ body{min-height:100vh;font-size:14px;}
   </main>
   <!-- ③ 契約入力 (3.1.0-dev · 設計 v0.5 §③ · v2.0.8 の 15 段階を 6 段階にまとめる) -->
   <main class="v3-main" id="v3Entry" style="display:none">
-    <div class="v3-dev">開発版 (3.1.0-dev.2) — ③ 契約入力 · 「COMPASS 登録 (ドライラン)」 は送る内容を表示するだけ (COMPASS は変わりません) · 社員メニュー未接続</div>
+    <div class="v3-dev">開発版 (3.1.0-dev.3) — ③ 契約入力 · 「COMPASS 登録 (ドライラン)」 は送る内容を表示するだけ (COMPASS は変わりません) · 社員メニュー未接続</div>
     <div class="e-prog" id="eProg"></div>
     <div class="v3-msg" id="eMsgs"></div>
     <div class="v3-dbody">
@@ -289,13 +289,13 @@ body{min-height:100vh;font-size:14px;}
 
 <script>
 // ══════════════════════════════════════════════════════
-// CONTRACT_TOOL v3/ 3.1.0-dev.2 — ③ 契約入力 (開発版 · COMPASS 登録 = ドライラン) · ④ 契約書・送付 ① 一覧 (まとめて承認 · PDF 作成 · 手動送付) · ② 確認・承認 · ③ メール確認・送付
+// CONTRACT_TOOL v3/ 3.1.0-dev.3 — ③ 契約入力 (開発版 · COMPASS 登録 = ドライラン) · ④ 契約書・送付 ① 一覧 (まとめて承認 · PDF 作成 · 手動送付) · ② 確認・承認 · ③ メール確認・送付
 // ③ 契約入力: COMPASS 書き込み = dvWrite だけ · A01_COMPASS_WRITE = false の間は fetch 0 (送る内容を返すだけ) · 許可 = cr49f_purchase_contracts · cr49f_purchase_details の POST · PATCH
 // ④: COMPASS = GET のみ · Graph の書き込み = siteId (送付記録リスト) が入るまで 0:
 //   送付記録リストの行 (grSend) · PDF 変換の一時ファイル (自分の OneDrive LEENAI_tmp/) と PDF 保存 (古紙購買契約書/YYYY-MM/ · 上書きなし) (grFile) ·
 //   メール 下書き → 読み直し → 送付 (/me/messages · grMail) — どれも許可した場所以外は拒否
 // ══════════════════════════════════════════════════════
-const V3_VERSION = '3.1.0-dev.2';
+const V3_VERSION = '3.1.0-dev.3';
 const GRAPH = 'https://graph.microsoft.com/v1.0/';
 // SharePoint の場所 (値は場所のみ · 業者データは無し) — driveId = leenearsite1 「RPA Project」 文書ライブラリ (rc.4 · 既定の Shared Documents ではない)
 //   住所録 = ライブラリ直下 · 設定・画像 = A-01/settings/ · PDF = 古紙購買契約書/YYYY-MM/ (既存「3.　古紙購買契約書」(マクロ) とは別)
@@ -1153,7 +1153,7 @@ async function manualSend() {
 //   COMPASS は GET (業者 · 契約 · 明細 · 品目 · 為替表) · 書き込みは dvWrite だけ (A01_COMPASS_WRITE = false の間は fetch 0)
 // ══════════════════════════════════════════════════════
 // ★ COMPASS 書き込みスイッチ — false = ドライラン (送る内容を画面に出すだけ · fetch 0)。
-//   true にする前に: 決定 D-9 ⑦ (TEST 番号 1 件) の手順と 登録後の読み直し照合 (設計 v0.5 §③) を足すこと。
+//   true にする前に: 決定 D-9 ⑦ (TEST 番号 1 件) の手順を足すこと。登録後の読み直し照合 (設計 v0.5 §③) = R45 済 (afterCheckE)。
 const A01_COMPASS_WRITE = false;
 // COMPASS 為替表 — 空 = 画面が メタデータ (EntityDefinitions · GET) で「exchange」を含む表を探す · 分かったら ここに入れる
 const A01_FX = { set: '', dateField: '', rateField: '' };
@@ -1164,7 +1164,7 @@ const ES = { loaded: false, loading: false, step: 0, mode: 'new', kind: 'LR', ms
   packers: [], contracts: [], detailsBy: {}, items: [], book: null, ryk: {}, addr: null,
   q: '', packerId: '', date: '', deadline: '', pay: '', payBook: '', payCompass: '',
   fxMeta: null, fx: null, rate: null, details: [], no: '', noManual: false,
-  reviseNo: '', revise: null, dup: null, dupFor: '', dry: null, busy: false };
+  reviseNo: '', revise: null, dup: null, dupFor: '', dry: null, after: null, busy: false };
 
 function endOfMonthOf(d) { const x = new Date(d + 'T00:00:00'); return isNaN(x) ? '' : ymdOf(new Date(x.getFullYear(), x.getMonth() + 1, 0)); }
 function eUser() { return (LEENAI.user && (LEENAI.user.email || LEENAI.user.name)) || ''; }
@@ -1191,9 +1191,35 @@ async function runPlan(plan) {
     const body = hid ? E.resolveRef(p.body, hid) : p.body;
     const r = await dvWrite(p.method, p.path, body);
     if (p.method === 'POST' && p.path === 'cr49f_purchase_contracts' && r && r.cr49f_purchase_contractid) hid = r.cr49f_purchase_contractid;
-    out.push({ method: p.method, url: LEENAI.DV_URL + '/api/data/v9.2/' + p.path, body: body, note: p.note, dry: !!(r && r.dryRun) });
+    const rid = p.method === 'POST' && r ? (r.cr49f_purchase_contractid || r.cr49f_purchase_detailid || '') : '';   // 応答 ID (照合用)
+    out.push({ method: p.method, path: p.path, url: LEENAI.DV_URL + '/api/data/v9.2/' + p.path, body: body, note: p.note, dry: !!(r && r.dryRun), id: rid });
   }
   return out;
+}
+// 登録後の読み直し照合 (R45 · 設計 v0.5 §③) — ドライランの時は GET 0 · 違いがあっても 表示だけ (書き直し · 削除 0 · 決定 D-20 前)
+async function afterCheckE(sent) {
+  if (!sent.length || sent.every(r => r.dry)) return { state: 'dry' };
+  const hid = E.afterHeaderId(sent);
+  if (!hid) return { state: 'diff', res: E.compareAfter(sent, {}) };
+  try {
+    const h = await dvGet('cr49f_purchase_contracts?$filter=' + encodeURIComponent('cr49f_purchase_contractid eq ' + hid) +
+      '&$select=cr49f_purchase_contractid,cr49f_purchase_contract_no,cr49f_contract_date,cr49f_latest_vanning,cr49f_payment_term,cr49f_exchange_rate,_cr49f_packer_id_value');
+    const d = await dvGet('cr49f_purchase_details?$filter=' + encodeURIComponent('_cr49f_purchase_contract_id_value eq ' + hid) +
+      '&$select=cr49f_purchase_detailid,cr49f_count,cr49f_quantity,cr49f_price,cr49f_loading_port,cr49f_incoterms,_cr49f_item_id_value');
+    const header = (h.value || []).find(c => String(c.cr49f_purchase_contractid || '').toLowerCase() === hid) || null;
+    const res = E.compareAfter(sent, { header: header, details: d.value || [] });
+    return { state: res.ok ? 'ok' : 'diff', res: res };
+  } catch (e) { return { state: 'fail', msg: e.message }; }
+}
+function afterCardE(a) {
+  if (!a) return '';
+  if (a.state === 'dry') return '<div id="eAfter" class="v3-ck na" data-after="dry"><span class="i">ⓘ</span><span class="l">登録後の照合: ドライランのため未実施</span></div>';
+  if (a.state === 'fail') return '<div id="eAfter" class="v3-ck ng" data-after="fail"><span class="i">⚠</span><span class="l">照合できません (読み直し失敗: ' + esc(a.msg || '') + ') — 登録は送信済みです · COMPASS で確認してください</span></div>';
+  if (a.state === 'ok') return '<div id="eAfter" class="v3-ck ok" data-after="ok"><span class="i">✓</span><span class="l">登録後の照合: 一致 (COMPASS を読み直して 送った内容と同じ · 契約 ' + esc(a.res.headerId) + ')</span></div>';
+  return '<div id="eAfter" class="v3-card" data-after="diff" style="gap:6px"><div class="v3-ck ng"><span class="i">⚠</span><span class="l">登録後の照合: 違いあり — COMPASS で確認してください (TOOL は書き直し · 削除をしません)</span></div>' +
+    '<div class="e-tbl"><table><thead><tr><th>場所</th><th>項目</th><th>送った値</th><th>COMPASS</th><th>行 ID</th></tr></thead><tbody>' +
+    a.res.diffs.map(x => '<tr data-diff><td>' + esc(x.where) + '</td><td>' + esc(x.field) + '</td><td>' + esc(x.want) + '</td><td class="v3-ng">' + esc(x.got) + '</td><td class="v3-sub">' + esc(x.rowId) + '</td></tr>').join('') +
+    '</tbody></table></div></div>';
 }
 
 // ── 読み込み (GET のみ) ──
@@ -1494,10 +1520,11 @@ function eStep5() {
       : '<div class="v3-ck ok" data-eck="OK"><span class="i">✓</span><span class="l">点検 OK (同じ番号なし · 数量 整数トン · 為替あり)</span></div>') + '</div>' +
     '<div class="v3-acts"><div style="flex:1 1 auto"></div><button class="v3-btn pri" id="btnDry" data-act="dry"' + (dryOk ? '' : ' disabled') + ' title="' +
       esc(dryOk ? '送る内容を表示するだけ (COMPASS は変わりません)' : '登録できません: ' + block.map(c => c.msg).join(' / ')) + '">COMPASS 登録 (ドライラン)</button></div>' +
-    (ES.dry ? '<div id="eDry" class="v3-card" style="gap:6px"><h3>送る内容 (ドライラン · ' + ES.dry.length + ' 件 · 送っていません) <small>書き込み = ' + (A01_COMPASS_WRITE ? 'ON' : 'OFF (A01_COMPASS_WRITE = false)') + '</small></h3>' +
+    (ES.dry ? '<div id="eDry" class="v3-card" style="gap:6px"><h3>' + (ES.dry.every(r => r.dry) ? '送る内容 (ドライラン · ' + ES.dry.length + ' 件 · 送っていません)' : '送った内容 (' + ES.dry.length + ' 件)') + ' <small>書き込み = ' + (A01_COMPASS_WRITE ? 'ON' : 'OFF (A01_COMPASS_WRITE = false)') + '</small></h3>' +
       ES.dry.map((r, i) => '<div data-dry="' + i + '"><div style="font-size:13px"><b>' + (i + 1) + '. ' + esc(r.method) + '</b> <span class="v3-sub">' + esc(r.note) + '</span></div>' +
         '<pre class="e-pre">' + esc(r.method + ' ' + r.url + '\n' + JSON.stringify(r.body, null, 2)) + '</pre></div>').join('') +
-      '<p class="v3-note">' + esc(E.HEADER_REF) + ' = 1 の 契約 POST の応答 ID (本番で入る) · 自動番号 (cr49f_purchase_contract_id · cr49f_purchase_detail_id) · remark · remark_no は送りません</p></div>' : '');
+      '<p class="v3-note">' + esc(E.HEADER_REF) + ' = 1 の 契約 POST の応答 ID (本番で入る) · 自動番号 (cr49f_purchase_contract_id · cr49f_purchase_detail_id) · remark · remark_no は送りません</p>' +
+      afterCardE(ES.after) + '</div>' : '');
 }
 
 function renderEntrySide() {
@@ -1579,8 +1606,10 @@ async function onEntryClick(e) {
 
 async function dryRunE() {
   if (entryChecks().some(c => c.block)) return;
+  ES.after = null;
   try { ES.dry = await runPlan(E.buildPlan(entryObj())); }
   catch (e) { ES.dry = null; ES.msgs = [['w', 'ドライランできません: ' + e.message]]; }
+  if (ES.dry) ES.after = await afterCheckE(ES.dry);
   renderEntry();
   const d = document.getElementById('eDry'); if (d) d.scrollIntoView({ block: 'nearest' });
 }
@@ -1611,7 +1640,7 @@ async function startV3() {
 LEENAI.init({
   sys:     'A-01',
   name:    '営業支援ツール v3 (リリース候補)',
-  version: '3.1.0-dev.2',
+  version: '3.1.0-dev.3',
   date:    '2026-12-01',
   desc:    '③ 契約入力 (開発版 · COMPASS 登録はドライラン) · ④ 契約書・送付 一覧 (まとめて承認 · 手動送付) · 確認・承認 · メール確認・送付 (リリース候補 · 送付記録リスト作成前は承認・PDF 保存・送付 OFF)',
   // リストができたら: 行・PDF 保存 (Sites.ReadWrite.All) · 一時 docx (Files.ReadWrite) · 下書き → 送付 (Mail.ReadWrite · Mail.Send) — それまでは追加なし

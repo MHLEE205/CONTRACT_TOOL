@@ -1,6 +1,7 @@
 /* ✦ Powered by LEENAI Automation System
- * CONTRACT_TOOL v3 — lib/entry.js v0.2 (A-01 R44 · 2026-12-01) — ③ 契約入力 のデータ部品 (fetch 0)
+ * CONTRACT_TOOL v3 — lib/entry.js v0.3 (A-01 R45 · 2026-12-01) — ③ 契約入力 のデータ部品 (fetch 0)
  * v0.2 (R44): 変更 の明細は 順番ではなく 行ごとの変更元明細 ID (srcId) で合わせる (決定 D-9 ② 同じ行を変更)
+ * v0.3 (R45): 登録後の読み直し照合 compareAfter (設計 v0.5 §③ · 表示だけ · 違いがあっても 書き直し · 削除 0)
  *
  *   packerStats(pid, contracts, detailsBy)   過去実績 (最多品目 · 最多 POL · 最多 渡し) — v2.0.8 getPackerStats と同じ数え方
  *   itemStats(stats, code)                   同じ業者 · 同じ品目の直近 (単価 · POL · 渡し · 本数) と単価の推移 3 件
@@ -14,6 +15,9 @@
  *   buildPlan(e)                             COMPASS に送る要求 [{method, path, body, note}] (新規 = POST · 変更 = srcId の行を PATCH · srcId なし = POST · D-9 ②)
  *   writeAllowed(method, path)               書き込み先の許可 (cr49f_purchase_contracts · cr49f_purchase_details の POST · PATCH だけ · DELETE なし)
  *   resolveRef(body, id)                     明細の契約 bind の {{HEADER_ID}} を作った契約の ID に置き換え
+ *   afterHeaderId(sent)                      送った結果 → 照合する契約 ID (新規 = 契約 POST の応答 ID · 変更 = PATCH の ID)
+ *   compareAfter(sent, rb)                   送った結果 sent ([{method, path, body, id}]) と 読み直し rb ({header, details}) を比べる
+ *                                            → {ok, headerId, diffs:[{where, field, want, got, rowId}], extra:[明細 ID]} (fetch 0 · 表示用)
  *
  * 原則: この中で fetch 0 · 実際の業者値 0 (値は呼ぶ側が渡す) · 自動番号 2 列 (cr49f_purchase_contract_id · cr49f_purchase_detail_id) は送らない (D-9 ③) ·
  *       remark · remark_no は送らない (空のまま · D-9 ⑧) · 日付は YYYY-MM-DD だけ (DateOnly)
@@ -21,7 +25,7 @@
 (function (root) {
   'use strict';
 
-  var VERSION = '0.2';
+  var VERSION = '0.3';
   var WRITE_SETS = ['cr49f_purchase_contracts', 'cr49f_purchase_details'];
   var HEADER_REF = '{{HEADER_ID}}';
   var BIND = '@odata.bind';   // Lookup の書き込み = {列}@odata.bind (D365 §12-4)
@@ -262,11 +266,74 @@
     return o;
   }
 
+
+  // ── 登録後の読み直し照合 (R45 · 設計 v0.5 §③) — 送った値 = 期待値 · 読み直した COMPASS 行 = 実際 ──
+  function pathId(path) { var m = str(path).match(/\(([^)]+)\)$/); return m ? lc(m[1]) : ''; }
+  function bindId(v) { return pathId(v); }
+  function isSet(path, set) { return str(path) === set || str(path).indexOf(set + '(') === 0; }
+
+  function afterHeaderId(sent) {
+    var h = (sent || []).filter(function (r) { return isSet(r.path, 'cr49f_purchase_contracts'); })[0];
+    if (!h) return '';
+    return pathId(h.path) || lc(h.id);   // 変更 = パスの ID · 新規 = 応答 ID
+  }
+
+  var H_FIELDS = [
+    ['cr49f_purchase_contract_no', '契約番号', 's'], ['cr49f_contract_date', '契約日', 'd'], ['cr49f_latest_vanning', '出荷期限', 'd'],
+    ['cr49f_payment_term', '支払条件', 's'], ['cr49f_exchange_rate', '為替', 'n2'], ['cr49f_packer_id' + BIND, '業者', 'g', '_cr49f_packer_id_value']];
+  var D_FIELDS = [
+    ['cr49f_item_id' + BIND, '品目', 'g', '_cr49f_item_id_value'], ['cr49f_quantity', '数量 (t)', 'n2'], ['cr49f_count', '本数', 'n2'],
+    ['cr49f_price', '単価', 'n2'], ['cr49f_incoterms', '渡し', 's'], ['cr49f_loading_port', '積み地', 's']];
+
+  // 1 項目の比べ方 → [期待 (表示), 実際 (表示), 同じ?]
+  function cmp1(kind, want, got) {
+    if (kind === 'd') { var a = ymd(want), b = ymd(got); return [a, b, a === b]; }
+    if (kind === 'n2') {
+      var x = Number(want), y = Number(got);
+      var ok = got != null && str(got) !== '' && isFinite(x) && isFinite(y) && Math.round(x * 100) === Math.round(y * 100);
+      return [want == null ? '' : String(want), got == null ? '' : String(got), ok];
+    }
+    if (kind === 'g') { var g1 = bindId(want), g2 = lc(got); return [g1, g2, !!g1 && g1 === g2]; }
+    return [str(want), str(got), str(want) === str(got)];
+  }
+  function cmpRow(fields, body, row, where, rowId, diffs) {
+    fields.forEach(function (f) {
+      if (!Object.prototype.hasOwnProperty.call(body || {}, f[0])) return;   // 送っていない項目は比べない
+      var r = cmp1(f[2], body[f[0]], row[f[3] || f[0]]);
+      if (!r[2]) diffs.push({ where: where, field: f[1], want: r[0], got: r[1], rowId: rowId });
+    });
+  }
+
+  function compareAfter(sent, rb) {
+    sent = sent || []; rb = rb || {};
+    var diffs = [], hid = afterHeaderId(sent), hdr = rb.header || null;
+    var hReq = sent.filter(function (r) { return isSet(r.path, 'cr49f_purchase_contracts'); })[0];
+    if (!hid) diffs.push({ where: '契約', field: 'ID', want: '応答 ID', got: '見つかりません', rowId: '' });
+    else if (!hdr || lc(hdr.cr49f_purchase_contractid) !== hid) diffs.push({ where: '契約', field: '行', want: hid, got: '見つかりません', rowId: hid });
+    else if (hReq) cmpRow(H_FIELDS, hReq.body, hdr, '契約', hid, diffs);
+    var rows = rb.details || [], byId = {}, used = {};
+    rows.forEach(function (d) { byId[lc(d.cr49f_purchase_detailid)] = d; });
+    var dReq = sent.filter(function (r) { return isSet(r.path, 'cr49f_purchase_details'); });
+    dReq.forEach(function (r, i) {
+      var where = '明細 ' + (i + 1), id = pathId(r.path) || lc(r.id);   // 変更 = srcId (パス) · 追加 · 新規 = 応答 ID
+      if (!id) { diffs.push({ where: where, field: 'ID', want: '応答 ID', got: '見つかりません', rowId: '' }); return; }
+      var row = byId[id];
+      if (!row) { diffs.push({ where: where, field: '行', want: id, got: '見つかりません', rowId: id }); return; }
+      used[id] = true;
+      cmpRow(D_FIELDS, r.body, row, where, id, diffs);
+    });
+    var extra = rows.map(function (d) { return lc(d.cr49f_purchase_detailid); }).filter(function (x) { return !used[x]; });
+    if (hid && hdr && rows.length !== dReq.length)
+      diffs.push({ where: '明細', field: '行数', want: String(dReq.length), got: String(rows.length), rowId: extra.join(' ') });
+    return { ok: !diffs.length, headerId: hid, diffs: diffs, extra: extra };
+  }
+
   root.LEENAI_ENTRY = {
     VERSION: VERSION, WRITE_SETS: WRITE_SETS, HEADER_REF: HEADER_REF,
     packerStats: packerStats, itemStats: itemStats, priceWarn: priceWarn, inferRyakugo: inferRyakugo, suggestNo: suggestNo,
     tonOf: tonOf, price2: price2, pickFxEntity: pickFxEntity, pickFxFields: pickFxFields, pickRate: pickRate,
-    checkEntry: checkEntry, buildPlan: buildPlan, writeAllowed: writeAllowed, resolveRef: resolveRef
+    checkEntry: checkEntry, buildPlan: buildPlan, writeAllowed: writeAllowed, resolveRef: resolveRef,
+    afterHeaderId: afterHeaderId, compareAfter: compareAfter
   };
 })(typeof window !== 'undefined' ? window : this);
 /* ✦ Powered by LEENAI Automation System */
