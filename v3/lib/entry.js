@@ -1,0 +1,258 @@
+/* ✦ Powered by LEENAI Automation System
+ * CONTRACT_TOOL v3 — lib/entry.js v0.1 (A-01 R42 · 2026-12-01) — ③ 契約入力 のデータ部品 (fetch 0)
+ *
+ *   packerStats(pid, contracts, detailsBy)   過去実績 (最多品目 · 最多 POL · 最多 渡し) — v2.0.8 getPackerStats と同じ数え方
+ *   itemStats(stats, code)                   同じ業者 · 同じ品目の直近 (単価 · POL · 渡し · 本数) と単価の推移 3 件
+ *   priceWarn(price, last)                   直近単価から ±20% を超えたら {pct, dir} (v2.0.8 isPriceWarn と同じ条件)
+ *   inferRyakugo(contracts)                  過去の契約番号 → 業者 GUID ごとの 2 字略号 (v2.0.8 と同じ · 95% 以上の時だけ)
+ *   suggestNo(kind, date, ryakugo, nos)      {kind}-YYMM{略号}{同じ頭の最大番号 + 1} (YYMM = 契約日)
+ *   tonOf(kg)                                kg → COMPASS 数量 (整数トン) · 1 トンで割り切れない時は ok:false (丸めない · 決定 D-9 ①)
+ *   pickFxEntity(defs) / pickFxFields(attrs) / pickRate(rows, f, date)
+ *                                            COMPASS 為替表を メタデータ (GET) から探す · 契約日以前で一番新しい値
+ *   checkEntry(e, ctx)                       登録前の点検 → [{code, msg, block}]
+ *   buildPlan(e)                             COMPASS に送る要求 [{method, path, body, note}] (新規 = POST · 変更 = 同じ行 PATCH · D-9 ②)
+ *   writeAllowed(method, path)               書き込み先の許可 (cr49f_purchase_contracts · cr49f_purchase_details の POST · PATCH だけ · DELETE なし)
+ *   resolveRef(body, id)                     明細の契約 bind の {{HEADER_ID}} を作った契約の ID に置き換え
+ *
+ * 原則: この中で fetch 0 · 実際の業者値 0 (値は呼ぶ側が渡す) · 自動番号 2 列 (cr49f_purchase_contract_id · cr49f_purchase_detail_id) は送らない (D-9 ③) ·
+ *       remark · remark_no は送らない (空のまま · D-9 ⑧) · 日付は YYYY-MM-DD だけ (DateOnly)
+ */
+(function (root) {
+  'use strict';
+
+  var VERSION = '0.1';
+  var WRITE_SETS = ['cr49f_purchase_contracts', 'cr49f_purchase_details'];
+  var HEADER_REF = '{{HEADER_ID}}';
+  var BIND = '@odata.bind';   // Lookup の書き込み = {列}@odata.bind (D365 §12-4)
+  var GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  var NO_RE = /^(LR|UC)-\d{4}[A-Z0-9]+$/;
+
+  function str(v) { return v == null ? '' : String(v).trim(); }
+  function lc(v) { return str(v).toLowerCase(); }
+  function ymd(s) { return str(s).split('T')[0]; }
+  function count(o, k) { if (k) o[k] = (o[k] || 0) + 1; }
+  function top(o) {
+    var best = null;
+    Object.keys(o).forEach(function (k) { if (!best || o[k] > o[best]) best = k; });
+    return best;
+  }
+
+  /** 過去実績 — contracts = COMPASS 契約行 · detailsBy = {契約ID: [{item_code, price, pol, inco, count}]} */
+  function packerStats(pid, contracts, detailsBy) {
+    var my = (contracts || []).filter(function (c) { return lc(c._cr49f_packer_id_value) === lc(pid); });
+    var pol = {}, inco = {}, items = {}, n = 0;
+    my.forEach(function (c) {
+      (detailsBy[c.cr49f_purchase_contractid] || []).forEach(function (d) {
+        n++;
+        count(pol, d.pol); count(inco, d.inco);
+        if (d.item_code) (items[d.item_code] = items[d.item_code] || []).push({
+          price: d.price, pol: d.pol, inco: d.inco, count: d.count, date: ymd(c.cr49f_contract_date), no: c.cr49f_purchase_contract_no });
+      });
+    });
+    var tp = top(pol), it = null;
+    Object.keys(items).forEach(function (k) { if (!it || items[k].length > items[it].length) it = k; });
+    return { contracts: my.length, details: n, topPol: tp || '', topPolPct: tp ? Math.round(pol[tp] / n * 100) : 0,
+      topInco: top(inco) || '港', topItem: it || '', items: items };
+  }
+
+  function itemStats(stats, code) {
+    var h = ((stats && stats.items) || {})[code];
+    if (!h || !h.length) return null;
+    h = h.slice().sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); });
+    return { lastPrice: Number(h[0].price) || 0, lastPol: h[0].pol || '', lastInco: h[0].inco || '', lastCount: Number(h[0].count) || 0,
+      lastDate: h[0].date, history: h.slice(0, 3).map(function (x) { return x.price; }), total: h.length };
+  }
+
+  function priceWarn(price, last) {
+    price = Number(price) || 0; last = Number(last) || 0;
+    if (!price || !last || Math.abs(price - last) / last <= 0.2) return null;
+    return { pct: Math.round(Math.abs((price - last) / last * 100)), dir: price > last ? '高い' : '低い' };
+  }
+
+  function inferRyakugo(contracts) {
+    var cnt = {};
+    (contracts || []).forEach(function (c) {
+      var no = str(c.cr49f_purchase_contract_no), g = lc(c._cr49f_packer_id_value);
+      if (!no || !g || no.indexOf('LR-') !== 0 || no.length < 10) return;
+      var r = no.substring(7, 9).toUpperCase();
+      if (!/^[A-Z]{2}$/.test(r)) return;
+      cnt[r] = cnt[r] || {};
+      cnt[r][g] = (cnt[r][g] || 0) + 1;
+    });
+    var out = {};
+    Object.keys(cnt).forEach(function (r) {
+      var e = Object.keys(cnt[r]).map(function (g) { return [g, cnt[r][g]]; }).sort(function (a, b) { return b[1] - a[1]; });
+      var total = e.reduce(function (s, x) { return s + x[1]; }, 0);
+      if (e[0][1] / total >= 0.95 && !out[e[0][0]]) out[e[0][0]] = r;
+    });
+    return out;
+  }
+
+  function suggestNo(kind, date, ryakugo, nos) {
+    var d = ymd(date), rk = str(ryakugo).toUpperCase();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return { no: '', prefix: '', why: '契約日なし' };
+    if (!/^[A-Z0-9]{2}$/.test(rk)) return { no: '', prefix: '', why: '略号なし (購買先住所録 · 過去の番号に無い) — 手で入力' };
+    var prefix = (kind === 'UC' ? 'UC' : 'LR') + '-' + d.slice(2, 4) + d.slice(5, 7) + rk;
+    var max = 0;
+    (nos || []).forEach(function (n) {
+      n = str(n).toUpperCase();
+      if (n.indexOf(prefix) !== 0) return;
+      var k = n.slice(prefix.length);
+      if (/^\d+$/.test(k)) max = Math.max(max, Number(k));
+    });
+    return { no: prefix + (max + 1), prefix: prefix, why: '' };
+  }
+
+  function tonOf(kg) {
+    kg = Number(kg);
+    if (!isFinite(kg) || kg <= 0 || Math.floor(kg) !== kg) return { ok: false, t: null };
+    return kg % 1000 === 0 ? { ok: true, t: kg / 1000 } : { ok: false, t: null };
+  }
+
+  function price2(p) {
+    p = Number(p);
+    if (!isFinite(p) || p <= 0) return null;
+    var r = Math.round(p * 100) / 100;
+    return Math.abs(r - p) < 1e-9 ? r : null;
+  }
+
+  // ── 為替表 (COMPASS) — 名前は決め打ちしない · メタデータ GET の結果から選ぶ ──
+  function pickFxEntity(defs) {
+    var c = (defs || []).filter(function (d) { return /^(cr49f_|crcf9_)/.test(str(d.LogicalName)) && /exchange/i.test(str(d.LogicalName)) && d.EntitySetName; });
+    c.sort(function (a, b) {
+      var s = function (x) { return /exchange_?rate/i.test(x.LogicalName) ? 0 : 1; };
+      return s(a) - s(b) || String(a.LogicalName).localeCompare(String(b.LogicalName));
+    });
+    return { pick: c[0] || null, candidates: c.map(function (x) { return x.LogicalName; }) };
+  }
+
+  function pickFxFields(attrs) {
+    var own = (attrs || []).filter(function (a) { return /^(cr49f_|crcf9_)/.test(str(a.LogicalName)); });
+    var dates = own.filter(function (a) { return a.AttributeType === 'DateTime'; });
+    var nums = own.filter(function (a) { return ['Double', 'Decimal', 'Money'].indexOf(a.AttributeType) >= 0; });
+    var pref = function (list, re) { var x = list.filter(function (a) { return re.test(a.LogicalName); }); return (x[0] || list[0] || {}).LogicalName || ''; };
+    return { dateField: pref(dates, /date|day/i), rateField: pref(nums, /usd|rate|ttb|tts/i),
+      dates: dates.map(function (a) { return a.LogicalName; }), nums: nums.map(function (a) { return a.LogicalName; }) };
+  }
+
+  function pickRate(rows, f, date) {
+    var d = ymd(date), best = null;
+    (rows || []).forEach(function (r) {
+      var rd = ymd(r[f.dateField]), v = Number(r[f.rateField]);
+      if (!rd || !(v > 0) || (d && rd > d)) return;
+      if (!best || rd > best.date) best = { date: rd, rate: Math.round(v * 100) / 100 };
+    });
+    return best;
+  }
+
+  /**
+   * 登録前の点検
+   * e = {mode:'new'|'revise', kind, no, date, deadline, pay, rate, packerId, details:[{itemId, itemCode, count, kg, price, pol, inco}],
+   *      revise:{id, details:[{id}]} (変更のとき · 読み込んだ COMPASS の行)}
+   * ctx = {dup: null (未確認) | 0 | n (同じ番号の行数), payBook: 住所録の支払条件}
+   */
+  function checkEntry(e, ctx) {
+    ctx = ctx || {};
+    var out = [];
+    var add = function (code, msg, block) { out.push({ code: code, msg: msg, block: block !== false }); };
+    if (!e.packerId) add('NO_PACKER', '業者 (甲) を選んでください');
+    if (!str(e.no)) add('NO_NO', '契約番号がありません');
+    else if (!NO_RE.test(str(e.no))) add('BAD_NO', '契約番号の形が違います (LR-YYMM略号N / UC-…): ' + e.no);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(ymd(e.date))) add('NO_DATE', '契約日がありません');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(ymd(e.deadline))) add('NO_DEADLINE', '出荷期限がありません');
+    else if (ymd(e.deadline) < ymd(e.date)) add('DEADLINE_BEFORE', '出荷期限が契約日より前です', false);
+    if (!str(e.pay)) add('NO_PAY', '支払条件がありません (購買先住所録)');
+    else if (ctx.payBook && str(ctx.payBook) !== str(e.pay)) add('PAY_EDITED', '支払条件が購買先住所録 (' + ctx.payBook + ') と違います', false);
+    if (!(Number(e.rate) > 0)) add('NO_RATE', '為替 (COMPASS 為替表 · 契約日以前の最新) がありません — 登録できません');
+    var ds = e.details || [];
+    if (!ds.length) add('NO_DETAILS', '品目がありません');
+    ds.forEach(function (d, i) {
+      var h = (i + 1) + '. ' + (d.itemCode || '品目?') + ': ';
+      if (!d.itemId) add('NO_ITEM', h + '品目を選んでください (COMPASS 品目表)');
+      if (!(Number(d.count) > 0) || Math.floor(Number(d.count)) !== Number(d.count)) add('BAD_COUNT', h + '本数は 1 以上の整数');
+      if (!tonOf(d.kg).ok) add('QTY_NOT_TON', h + '数量 ' + (Number(d.kg) || 0).toLocaleString('ja-JP') + ' kg は 1 トン (1,000 kg) で割り切れません — COMPASS の数量は整数トン (丸めません)');
+      if (price2(d.price) == null) add('BAD_PRICE', h + '単価は 0 より大きく 小数 2 桁まで');
+      if (!str(d.pol)) add('NO_POL', h + '積み地 (POL) がありません');
+      if (['港', '店頭'].indexOf(str(d.inco)) < 0) add('NO_INCO', h + '渡し条件 (港 / 店頭) がありません');
+    });
+    if (e.mode === 'new') {
+      if (ctx.dup == null) add('DUP_UNCHECKED', '同じ契約番号が COMPASS にないか まだ確認していません');
+      else if (ctx.dup > 0) add('DUP_NO', '同じ契約番号 ' + e.no + ' が COMPASS に既にあります (' + ctx.dup + ' 件) — 新規登録できません');
+    } else {
+      var rv = e.revise;
+      if (!rv || !GUID.test(str(rv.id))) add('REVISE_NOT_LOADED', '変更元の契約を読み込んでください');
+      else if (ctx.dup != null && ctx.dup !== 1) add('REVISE_AMBIG', '変更元 ' + e.no + ' が COMPASS に ' + ctx.dup + ' 件 — 1 件でないので変更できません');
+      else if ((rv.details || []).length > ds.length) add('REVISE_EXTRA', '変更元の明細 ' + rv.details.length + ' 行 > 入力 ' + ds.length + ' 行 — 余る明細の削除はこの版ではできません (COMPASS で削除してから)');
+    }
+    return out;
+  }
+
+  function headerBody(e) {
+    var h = {
+      cr49f_purchase_contract_no: str(e.no),
+      cr49f_contract_date: ymd(e.date),
+      cr49f_latest_vanning: ymd(e.deadline),
+      cr49f_payment_term: str(e.pay),
+      cr49f_exchange_rate: Math.round(Number(e.rate) * 100) / 100
+    };
+    h['cr49f_packer_id' + BIND] = '/cr49f_packers(' + lc(e.packerId) + ')';
+    return h;
+  }
+  function detailBody(d, ref, isNew) {
+    var b = {};
+    if (ref) b['cr49f_purchase_contract_id' + BIND] = '/cr49f_purchase_contracts(' + ref + ')';
+    b['cr49f_item_id' + BIND] = '/cr49f_items(' + lc(d.itemId) + ')';
+    b.cr49f_quantity = tonOf(d.kg).t;
+    b.cr49f_count = Number(d.count);
+    b.cr49f_price = price2(d.price);
+    b.cr49f_incoterms = str(d.inco);
+    b.cr49f_loading_port = str(d.pol);
+    if (isNew) b.cr49f_closing = false;
+    return b;
+  }
+
+  /** COMPASS に送る要求 (順番どおり) — 点検 NG の時は呼ばない */
+  function buildPlan(e) {
+    var plan = [], ds = e.details || [];
+    if (e.mode === 'revise') {
+      var rid = lc(e.revise.id), old = e.revise.details || [];
+      plan.push({ method: 'PATCH', path: 'cr49f_purchase_contracts(' + rid + ')', body: headerBody(e), note: '契約 (ヘッダー) を同じ行で変更' });
+      ds.forEach(function (d, i) {
+        if (i < old.length) plan.push({ method: 'PATCH', path: 'cr49f_purchase_details(' + lc(old[i].id) + ')', body: detailBody(d, null, false), note: '明細 ' + (i + 1) + ' を同じ行で変更' });
+        else plan.push({ method: 'POST', path: 'cr49f_purchase_details', body: detailBody(d, rid, true), note: '明細 ' + (i + 1) + ' を追加' });
+      });
+      return plan;
+    }
+    plan.push({ method: 'POST', path: 'cr49f_purchase_contracts', body: headerBody(e), note: '契約 (ヘッダー) を作る' });
+    ds.forEach(function (d, i) {
+      plan.push({ method: 'POST', path: 'cr49f_purchase_details', body: detailBody(d, HEADER_REF, true), note: '明細 ' + (i + 1) + ' を作る (契約 = 1 の応答 ID)' });
+    });
+    return plan;
+  }
+
+  function writeAllowed(method, path) {
+    path = str(path);
+    if (method === 'POST') return WRITE_SETS.indexOf(path) >= 0;
+    if (method === 'PATCH') {
+      var m = path.match(/^([a-z0-9_]+)\(([^)]+)\)$/);
+      return !!m && WRITE_SETS.indexOf(m[1]) >= 0 && GUID.test(m[2]);
+    }
+    return false;
+  }
+
+  function resolveRef(body, id) {
+    var o = {};
+    Object.keys(body).forEach(function (k) {
+      o[k] = typeof body[k] === 'string' ? body[k].split(HEADER_REF).join(lc(id)) : body[k];
+    });
+    return o;
+  }
+
+  root.LEENAI_ENTRY = {
+    VERSION: VERSION, WRITE_SETS: WRITE_SETS, HEADER_REF: HEADER_REF,
+    packerStats: packerStats, itemStats: itemStats, priceWarn: priceWarn, inferRyakugo: inferRyakugo, suggestNo: suggestNo,
+    tonOf: tonOf, price2: price2, pickFxEntity: pickFxEntity, pickFxFields: pickFxFields, pickRate: pickRate,
+    checkEntry: checkEntry, buildPlan: buildPlan, writeAllowed: writeAllowed, resolveRef: resolveRef
+  };
+})(typeof window !== 'undefined' ? window : this);
+/* ✦ Powered by LEENAI Automation System */
