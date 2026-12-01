@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- CONTRACT_TOOL v3/ · 3.1.0-dev.4 · 2026-12-01 · ③ 契約入力 (開発版 · COMPASS 登録 = ドライラン) · ④ 契約書・送付 ① 一覧 (まとめて承認 · PDF 作成 · 手動送付) · ② 確認・承認 · ③ メール確認・送付 (リリース候補 rc.6 と同じ · 社員メニュー未接続) · ✦ Powered by LEENAI Automation System -->
+<!-- CONTRACT_TOOL v3/ · 3.1.0-dev.5 · 2026-12-01 · ③ 契約入力 (開発版 · COMPASS 登録 = ドライラン) · ④ 契約書・送付 ① 一覧 (まとめて承認 · PDF 作成 · 手動送付) · ② 確認・承認 · ③ メール確認・送付 (リリース候補 rc.6 と同じ · 社員メニュー未接続) · ✦ Powered by LEENAI Automation System -->
 <html lang="ja" data-theme="dark">
 <head>
 <meta charset="UTF-8">
@@ -276,7 +276,7 @@ body{min-height:100vh;font-size:14px;}
   </main>
   <!-- ③ 契約入力 (3.1.0-dev · 設計 v0.5 §③ · v2.0.8 の 15 段階を 6 段階にまとめる) -->
   <main class="v3-main" id="v3Entry" style="display:none">
-    <div class="v3-dev">開発版 (3.1.0-dev.4) — ③ 契約入力 · 「COMPASS 登録 (ドライラン)」 は送る内容を表示するだけ (COMPASS は変わりません) · 社員メニュー未接続</div>
+    <div class="v3-dev">開発版 (3.1.0-dev.5) — ③ 契約入力 · 「COMPASS 登録 (ドライラン)」 は送る内容を表示するだけ (COMPASS は変わりません) · 社員メニュー未接続</div>
     <div class="e-prog" id="eProg"></div>
     <div class="v3-msg" id="eMsgs"></div>
     <div class="v3-dbody">
@@ -289,13 +289,13 @@ body{min-height:100vh;font-size:14px;}
 
 <script>
 // ══════════════════════════════════════════════════════
-// CONTRACT_TOOL v3/ 3.1.0-dev.4 — ③ 契約入力 (開発版 · COMPASS 登録 = ドライラン) · ④ 契約書・送付 ① 一覧 (まとめて承認 · PDF 作成 · 手動送付) · ② 確認・承認 · ③ メール確認・送付
+// CONTRACT_TOOL v3/ 3.1.0-dev.5 — ③ 契約入力 (開発版 · COMPASS 登録 = ドライラン) · ④ 契約書・送付 ① 一覧 (まとめて承認 · PDF 作成 · 手動送付) · ② 確認・承認 · ③ メール確認・送付
 // ③ 契約入力: COMPASS 書き込み = dvWrite だけ · A01_COMPASS_WRITE = false の間は fetch 0 (送る内容を返すだけ) · 許可 = cr49f_purchase_contracts · cr49f_purchase_details の POST · PATCH
 // ④: COMPASS = GET のみ · Graph の書き込み = siteId (送付記録リスト) が入るまで 0:
 //   送付記録リストの行 (grSend) · PDF 変換の一時ファイル (自分の OneDrive LEENAI_tmp/) と PDF 保存 (古紙購買契約書/YYYY-MM/ · 上書きなし) (grFile) ·
 //   メール 下書き → 読み直し → 送付 (/me/messages · grMail) — どれも許可した場所以外は拒否
 // ══════════════════════════════════════════════════════
-const V3_VERSION = '3.1.0-dev.4';
+const V3_VERSION = '3.1.0-dev.5';
 const GRAPH = 'https://graph.microsoft.com/v1.0/';
 // SharePoint の場所 (値は場所のみ · 業者データは無し) — driveId = leenearsite1 「RPA Project」 文書ライブラリ (rc.4 · 既定の Shared Documents ではない)
 //   住所録 = ライブラリ直下 · 設定・画像 = A-01/settings/ · PDF = 古紙購買契約書/YYYY-MM/ (既存「3.　古紙購買契約書」(マクロ) とは別)
@@ -1178,10 +1178,22 @@ async function dvWrite(method, path, body) {
   const url = LEENAI.DV_URL + '/api/data/v9.2/' + path;
   if (!A01_COMPASS_WRITE) return { dryRun: true };
   const token = await LEENAI.auth.token('dataverse');
-  const res = await fetch(url, { method: method, headers: { 'Authorization': 'Bearer ' + token, 'OData-MaxVersion': '4.0', 'OData-Version': '4.0',
-    'Accept': 'application/json', 'Content-Type': 'application/json; charset=utf-8', 'Prefer': 'return=representation' }, body: JSON.stringify(body) });
-  if (!res.ok) throw new Error('COMPASS ' + method + ' ' + res.status);
-  return res.status === 204 ? {} : res.json();
+  let res;
+  try {
+    res = await fetch(url, { method: method, headers: { 'Authorization': 'Bearer ' + token, 'OData-MaxVersion': '4.0', 'OData-Version': '4.0',
+      'Accept': 'application/json', 'Content-Type': 'application/json; charset=utf-8', 'Prefer': 'return=representation' }, body: JSON.stringify(body) });
+  } catch (e) { throw writeErrE(e, 'unknown'); }                    // 届いたか分からない (通信切れ)
+  if (!res.ok) throw writeErrE(new Error('COMPASS ' + method + ' ' + res.status), 'rejected');   // COMPASS が断った (HTTP 4xx · 5xx)
+  if (res.status === 204) return {};
+  try { return await res.json(); } catch (e) { throw writeErrE(e, 'unknown'); }   // 応答を読めない (登録された可能性)
+}
+// 書き込み失敗の種類 (R50 · 表示用): unknown = 応答を確認できない (通信切れ · JSON でない) / rejected = HTTP 4xx · 5xx / なし = その他
+function writeErrE(e, kind) { const x = e instanceof Error ? e : new Error(String(e)); x.kind = kind; return x; }
+function dryFailMsgE(e, mode) {
+  const m = (e && e.message) || String(e);
+  if (!e || e.kind !== 'unknown') return 'ドライランできません: ' + m;
+  return 'COMPASS の応答を確認できませんでした (登録された可能性があります · ' + m + ')' +
+    (mode === 'new' ? ' — もう一度押すと 同じ契約番号を確認してから 送ります' : '');
 }
 // 要求を順に送る (新規: 1 = 契約 POST の応答 ID を 明細の bind に入れる) → 送った (ドライランは送るはずだった) 内容
 async function runPlan(plan) {
@@ -1615,7 +1627,7 @@ async function dryRunE() {
     if (entryChecks().some(c => c.block)) ES.dry = null;   // 止める (理由は 点検 の行に出る)
     else {
       try { ES.dry = await runPlan(E.buildPlan(entryObj())); }
-      catch (e) { ES.dry = null; ES.msgs = [['w', 'ドライランできません: ' + e.message]]; }
+      catch (e) { ES.dry = null; ES.msgs = [['w', dryFailMsgE(e, ES.mode)]]; }   // 応答不明は 別の文 (R50)
       if (ES.dry) ES.after = await afterCheckE(ES.dry);
     }
   } finally { ES.busy = false; }
@@ -1649,7 +1661,7 @@ async function startV3() {
 LEENAI.init({
   sys:     'A-01',
   name:    '営業支援ツール v3 (リリース候補)',
-  version: '3.1.0-dev.4',
+  version: '3.1.0-dev.5',
   date:    '2026-12-01',
   desc:    '③ 契約入力 (開発版 · COMPASS 登録はドライラン) · ④ 契約書・送付 一覧 (まとめて承認 · 手動送付) · 確認・承認 · メール確認・送付 (リリース候補 · 送付記録リスト作成前は承認・PDF 保存・送付 OFF)',
   // リストができたら: 行・PDF 保存 (Sites.ReadWrite.All) · 一時 docx (Files.ReadWrite) · 下書き → 送付 (Mail.ReadWrite · Mail.Send) — それまでは追加なし
