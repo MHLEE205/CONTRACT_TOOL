@@ -12,7 +12,7 @@
   - 数量 = kg ÷ 1000 정수 톤 · 1 톤으로 안 나눠지면 등록 막음 (D-9 ①) · 新規 = 같은 契約番号 GET → 있으면 막음 · 変更 = 기존 번호 읽기 → 같은 행 PATCH (D-9 ②) · 남는 명세 삭제는 이번 판 없음 (막음)
   - 「COMPASS 登録 (ドライラン)」 = 보낼 요청 (method · URL · body) 을 화면에 보이기만 · `A01_COMPASS_WRITE = false` 동안 fetch 0 · 쓰기 허용 = `cr49f_purchase_contracts` · `cr49f_purchase_details` 의 POST · PATCH 만 (DELETE 없음) · 자동번호 2 칸 · remark · remark_no 보내지 않음
 - 새 `v3/lib/entry.js` v0.1 (③ 데이터 부품 · fetch 0)
-- ④ 契約書・送付 (rc.6) 변경 0 · `使い方.html` (④ 안내) 변경 0 · 직원 화면 v2.0.8 변경 0
+- ④ 契約書・送付 (rc.6) 변경 0 · `使い方.html` (④ 안내) = 판 표기 3 곳만 3.1.0-dev.1 (내용 변경 0 · r10 판 검사) · 직원 화면 v2.0.8 변경 0
 
 ## v3/ 3.0.0-rc.6 — 2026-11-30
 
