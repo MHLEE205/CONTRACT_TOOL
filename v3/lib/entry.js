@@ -1,5 +1,6 @@
 /* ✦ Powered by LEENAI Automation System
- * CONTRACT_TOOL v3 — lib/entry.js v0.1 (A-01 R42 · 2026-12-01) — ③ 契約入力 のデータ部品 (fetch 0)
+ * CONTRACT_TOOL v3 — lib/entry.js v0.2 (A-01 R44 · 2026-12-01) — ③ 契約入力 のデータ部品 (fetch 0)
+ * v0.2 (R44): 変更 の明細は 順番ではなく 行ごとの変更元明細 ID (srcId) で合わせる (決定 D-9 ② 同じ行を変更)
  *
  *   packerStats(pid, contracts, detailsBy)   過去実績 (最多品目 · 最多 POL · 最多 渡し) — v2.0.8 getPackerStats と同じ数え方
  *   itemStats(stats, code)                   同じ業者 · 同じ品目の直近 (単価 · POL · 渡し · 本数) と単価の推移 3 件
@@ -10,7 +11,7 @@
  *   pickFxEntity(defs) / pickFxFields(attrs) / pickRate(rows, f, date)
  *                                            COMPASS 為替表を メタデータ (GET) から探す · 契約日以前で一番新しい値
  *   checkEntry(e, ctx)                       登録前の点検 → [{code, msg, block}]
- *   buildPlan(e)                             COMPASS に送る要求 [{method, path, body, note}] (新規 = POST · 変更 = 同じ行 PATCH · D-9 ②)
+ *   buildPlan(e)                             COMPASS に送る要求 [{method, path, body, note}] (新規 = POST · 変更 = srcId の行を PATCH · srcId なし = POST · D-9 ②)
  *   writeAllowed(method, path)               書き込み先の許可 (cr49f_purchase_contracts · cr49f_purchase_details の POST · PATCH だけ · DELETE なし)
  *   resolveRef(body, id)                     明細の契約 bind の {{HEADER_ID}} を作った契約の ID に置き換え
  *
@@ -20,7 +21,7 @@
 (function (root) {
   'use strict';
 
-  var VERSION = '0.1';
+  var VERSION = '0.2';
   var WRITE_SETS = ['cr49f_purchase_contracts', 'cr49f_purchase_details'];
   var HEADER_REF = '{{HEADER_ID}}';
   var BIND = '@odata.bind';   // Lookup の書き込み = {列}@odata.bind (D365 §12-4)
@@ -147,7 +148,8 @@
 
   /**
    * 登録前の点検
-   * e = {mode:'new'|'revise', kind, no, date, deadline, pay, rate, packerId, details:[{itemId, itemCode, count, kg, price, pol, inco}],
+   * e = {mode:'new'|'revise', kind, no, date, deadline, pay, rate, packerId, details:[{itemId, itemCode, count, kg, price, pol, inco, srcId}],
+   *      srcId = 変更元の明細 ID (変更で読み込んだ行だけ · 新しく足した行 = null)
    *      revise:{id, details:[{id}]} (変更のとき · 読み込んだ COMPASS の行)}
    * ctx = {dup: null (未確認) | 0 | n (同じ番号の行数), payBook: 住所録の支払条件}
    */
@@ -182,7 +184,19 @@
       var rv = e.revise;
       if (!rv || !GUID.test(str(rv.id))) add('REVISE_NOT_LOADED', '変更元の契約を読み込んでください');
       else if (ctx.dup != null && ctx.dup !== 1) add('REVISE_AMBIG', '変更元 ' + e.no + ' が COMPASS に ' + ctx.dup + ' 件 — 1 件でないので変更できません');
-      else if ((rv.details || []).length > ds.length) add('REVISE_EXTRA', '変更元の明細 ' + rv.details.length + ' 行 > 入力 ' + ds.length + ' 行 — 余る明細の削除はこの版ではできません (COMPASS で削除してから)');
+      else {
+        var oldIds = (rv.details || []).map(function (x) { return lc(x.id); }), seen = {};
+        ds.forEach(function (d, i) {
+          var s = lc(d.srcId);
+          if (!s) return;
+          var h = (i + 1) + '. ' + (d.itemCode || '品目?') + ': ';
+          if (seen[s]) add('REVISE_SRC_BAD', h + '変更元の同じ明細行を ' + seen[s] + ' 行目も指しています — 変更元を読み込み直してください');
+          else if (oldIds.indexOf(s) < 0) add('REVISE_SRC_BAD', h + '変更元にない明細行を指しています — 変更元を読み込み直してください');
+          else seen[s] = i + 1;
+        });
+        var kept = oldIds.filter(function (x) { return seen[x]; }).length;
+        if (kept < oldIds.length) add('REVISE_EXTRA', '変更元の明細 ' + oldIds.length + ' 行 > 入力 (変更元の行) ' + kept + ' 行 — 余る明細の削除はこの版ではできません (COMPASS で削除してから)');
+      }
     }
     return out;
   }
@@ -215,10 +229,10 @@
   function buildPlan(e) {
     var plan = [], ds = e.details || [];
     if (e.mode === 'revise') {
-      var rid = lc(e.revise.id), old = e.revise.details || [];
+      var rid = lc(e.revise.id);
       plan.push({ method: 'PATCH', path: 'cr49f_purchase_contracts(' + rid + ')', body: headerBody(e), note: '契約 (ヘッダー) を同じ行で変更' });
       ds.forEach(function (d, i) {
-        if (i < old.length) plan.push({ method: 'PATCH', path: 'cr49f_purchase_details(' + lc(old[i].id) + ')', body: detailBody(d, null, false), note: '明細 ' + (i + 1) + ' を同じ行で変更' });
+        if (d.srcId) plan.push({ method: 'PATCH', path: 'cr49f_purchase_details(' + lc(d.srcId) + ')', body: detailBody(d, null, false), note: '明細 ' + (i + 1) + ' を同じ行 (変更元の明細) で変更' });
         else plan.push({ method: 'POST', path: 'cr49f_purchase_details', body: detailBody(d, rid, true), note: '明細 ' + (i + 1) + ' を追加' });
       });
       return plan;

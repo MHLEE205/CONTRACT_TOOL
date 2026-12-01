@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- CONTRACT_TOOL v3/ · 3.1.0-dev.1 · 2026-12-01 · ③ 契約入力 (開発版 · COMPASS 登録 = ドライラン) · ④ 契約書・送付 ① 一覧 (まとめて承認 · PDF 作成 · 手動送付) · ② 確認・承認 · ③ メール確認・送付 (リリース候補 rc.6 と同じ · 社員メニュー未接続) · ✦ Powered by LEENAI Automation System -->
+<!-- CONTRACT_TOOL v3/ · 3.1.0-dev.2 · 2026-12-01 · ③ 契約入力 (開発版 · COMPASS 登録 = ドライラン) · ④ 契約書・送付 ① 一覧 (まとめて承認 · PDF 作成 · 手動送付) · ② 確認・承認 · ③ メール確認・送付 (リリース候補 rc.6 と同じ · 社員メニュー未接続) · ✦ Powered by LEENAI Automation System -->
 <html lang="ja" data-theme="dark">
 <head>
 <meta charset="UTF-8">
@@ -276,7 +276,7 @@ body{min-height:100vh;font-size:14px;}
   </main>
   <!-- ③ 契約入力 (3.1.0-dev · 設計 v0.5 §③ · v2.0.8 の 15 段階を 6 段階にまとめる) -->
   <main class="v3-main" id="v3Entry" style="display:none">
-    <div class="v3-dev">開発版 (3.1.0-dev.1) — ③ 契約入力 · 「COMPASS 登録 (ドライラン)」 は送る内容を表示するだけ (COMPASS は変わりません) · 社員メニュー未接続</div>
+    <div class="v3-dev">開発版 (3.1.0-dev.2) — ③ 契約入力 · 「COMPASS 登録 (ドライラン)」 は送る内容を表示するだけ (COMPASS は変わりません) · 社員メニュー未接続</div>
     <div class="e-prog" id="eProg"></div>
     <div class="v3-msg" id="eMsgs"></div>
     <div class="v3-dbody">
@@ -289,13 +289,13 @@ body{min-height:100vh;font-size:14px;}
 
 <script>
 // ══════════════════════════════════════════════════════
-// CONTRACT_TOOL v3/ 3.1.0-dev.1 — ③ 契約入力 (開発版 · COMPASS 登録 = ドライラン) · ④ 契約書・送付 ① 一覧 (まとめて承認 · PDF 作成 · 手動送付) · ② 確認・承認 · ③ メール確認・送付
+// CONTRACT_TOOL v3/ 3.1.0-dev.2 — ③ 契約入力 (開発版 · COMPASS 登録 = ドライラン) · ④ 契約書・送付 ① 一覧 (まとめて承認 · PDF 作成 · 手動送付) · ② 確認・承認 · ③ メール確認・送付
 // ③ 契約入力: COMPASS 書き込み = dvWrite だけ · A01_COMPASS_WRITE = false の間は fetch 0 (送る内容を返すだけ) · 許可 = cr49f_purchase_contracts · cr49f_purchase_details の POST · PATCH
 // ④: COMPASS = GET のみ · Graph の書き込み = siteId (送付記録リスト) が入るまで 0:
 //   送付記録リストの行 (grSend) · PDF 変換の一時ファイル (自分の OneDrive LEENAI_tmp/) と PDF 保存 (古紙購買契約書/YYYY-MM/ · 上書きなし) (grFile) ·
 //   メール 下書き → 読み直し → 送付 (/me/messages · grMail) — どれも許可した場所以外は拒否
 // ══════════════════════════════════════════════════════
-const V3_VERSION = '3.1.0-dev.1';
+const V3_VERSION = '3.1.0-dev.2';
 const GRAPH = 'https://graph.microsoft.com/v1.0/';
 // SharePoint の場所 (値は場所のみ · 業者データは無し) — driveId = leenearsite1 「RPA Project」 文書ライブラリ (rc.4 · 既定の Shared Documents ではない)
 //   住所録 = ライブラリ直下 · 設定・画像 = A-01/settings/ · PDF = 古紙購買契約書/YYYY-MM/ (既存「3.　古紙購買契約書」(マクロ) とは別)
@@ -1298,7 +1298,7 @@ function eStats() { return ES.packerId ? E.packerStats(ES.packerId, ES.contracts
 function newRowE() {
   const st = eStats();
   const it = !ES.details.length && st && st.topItem ? ES.items.find(i => i.code === st.topItem) : null;
-  const row = { itemId: it ? it.id : '', itemCode: it ? it.code : '', count: 0, kg: 0, price: 0, pol: (st && st.topPol) || '', inco: (st && st.topInco) || '港' };
+  const row = { itemId: it ? it.id : '', itemCode: it ? it.code : '', count: 0, kg: 0, price: 0, pol: (st && st.topPol) || '', inco: (st && st.topInco) || '港', srcId: null };   // 足した行 = 変更元なし (POST)
   if (it) fillFromHistory(row);
   return row;
 }
@@ -1338,7 +1338,7 @@ async function loadReviseE() {
       const code = (d.cr49f_item_id && d.cr49f_item_id.cr49f_item) || '';
       const it = ES.items.find(i => i.id === d._cr49f_item_id_value) || ES.items.find(i => i.code === code);
       return { itemId: it ? it.id : '', itemCode: it ? it.code : code, count: d.cr49f_count || 0, kg: Math.round((Number(d.cr49f_quantity) || 0) * 1000),
-        price: d.cr49f_price || 0, pol: d.cr49f_loading_port || '', inco: d.cr49f_incoterms || '港' };
+        price: d.cr49f_price || 0, pol: d.cr49f_loading_port || '', inco: d.cr49f_incoterms || '港', srcId: d.cr49f_purchase_detailid || null };   // srcId = 変更元の明細 ID (この行を PATCH · R44)
     });
     ES.msgs = [['i', '変更元 ' + no + ' を読み込みました (明細 ' + ds.length + ' 行) — 登録すると同じ行を変更します (決定 D-9 ②)']];
   } catch (e) {
@@ -1611,7 +1611,7 @@ async function startV3() {
 LEENAI.init({
   sys:     'A-01',
   name:    '営業支援ツール v3 (リリース候補)',
-  version: '3.1.0-dev.1',
+  version: '3.1.0-dev.2',
   date:    '2026-12-01',
   desc:    '③ 契約入力 (開発版 · COMPASS 登録はドライラン) · ④ 契約書・送付 一覧 (まとめて承認 · 手動送付) · 確認・承認 · メール確認・送付 (リリース候補 · 送付記録リスト作成前は承認・PDF 保存・送付 OFF)',
   // リストができたら: 行・PDF 保存 (Sites.ReadWrite.All) · 一時 docx (Files.ReadWrite) · 下書き → 送付 (Mail.ReadWrite · Mail.Send) — それまでは追加なし
