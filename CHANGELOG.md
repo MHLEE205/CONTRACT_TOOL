@@ -3,6 +3,13 @@
 > 위가 새 판. 판 번호는 화면 (`LEENAI.init` version) · 이 파일 · `index.html` 머리 주석 세 곳이 같다.
 > `v3/` 줄 (`## v3/ …`) 은 `v3/index.html` 의 판 (개발판 · 따로 셈). 직원 화면 판은 `## v숫자` 줄.
 
+## v3/ 3.1.0-dev.9 — 2026-12-03
+
+- ③ 契約入力 一括送信 응답을 못 읽었을 때 (unknown) 문구 겹침 줄임 (R54) — `lib/entry.js` v0.5 `batchParse` 의 unknown `error` = 「応答を読めません (이유)」 만 (전: 뒤에 「 — 登録されたか分かりません · 同じ契約番号を COMPASS で読み直して確認してください」) · 「登録された可能性」 · 「重複確認」 안내는 화면 (`dryFailMsgE`) 한 곳만 · 판정 · 돌려주는 꼴 변경 0
+- 一括 본문 접어 보기 제목의 「{{HEADER_ID}} は 本文の中で 「$1」 = 1 の 契約 POST」 설명은 契約 POST 가 있을 때만 (変更 = PATCH 만이면 「一括送信の本文 (1 回で送る中身)」) · 新規 화면 글 그대로
+- 주석: ③ 머리 주석 「書き込みは dvWrite だけ」 → 「dvBatch (一括 · 既定) · dvWrite (一件ずつ) だけ」 (코드 변경 0)
+- 쓰기 스위치 `A01_COMPASS_WRITE = false` 그대로 · `A01_WRITE_MODE = 'batch'` 그대로 · 직원 화면 (`index.html` v2.0.8) 변경 0 · 메뉴 연결 0
+
 ## v3/ 3.1.0-dev.8 — 2026-12-03
 
 - ③ 契約入力 「COMPASS 登録」 을 一括送信 (Dataverse `$batch` · changeset 1 개) 길에 연결 (R53 · 결정 D-20 ② (가)) — 새 상수 `A01_WRITE_MODE = 'batch'` (기본) · `'single'` = 전처럼 하나씩
