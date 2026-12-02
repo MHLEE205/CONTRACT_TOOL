@@ -1,7 +1,9 @@
 /* ✦ Powered by LEENAI Automation System
- * CONTRACT_TOOL v3 — lib/entry.js v0.3 (A-01 R45 · 2026-12-01) — ③ 契約入力 のデータ部品 (fetch 0)
+ * CONTRACT_TOOL v3 — lib/entry.js v0.4 (A-01 R52 · 2026-12-03) — ③ 契約入力 のデータ部品 (fetch 0)
  * v0.2 (R44): 変更 の明細は 順番ではなく 行ごとの変更元明細 ID (srcId) で合わせる (決定 D-9 ② 同じ行を変更)
  * v0.3 (R45): 登録後の読み直し照合 compareAfter (設計 v0.5 §③ · 表示だけ · 違いがあっても 書き直し · 削除 0)
+ * v0.4 (R52): テスト契約番号 LR-TEST-YYMM… を ③ の点検で受ける (決定 D-20 ① · UC-TEST は受けない) ·
+ *             一括送信 (Dataverse バッチ) の本文作り batchBody · 応答の読み取り batchParse (決定 D-20 ② (가) · 純粋関数 · まだ どこからも呼ばない)
  *
  *   packerStats(pid, contracts, detailsBy)   過去実績 (最多品目 · 最多 POL · 最多 渡し) — v2.0.8 getPackerStats と同じ数え方
  *   itemStats(stats, code)                   同じ業者 · 同じ品目の直近 (単価 · POL · 渡し · 本数) と単価の推移 3 件
@@ -18,6 +20,12 @@
  *   afterHeaderId(sent)                      送った結果 → 照合する契約 ID (新規 = 契約 POST の応答 ID · 変更 = PATCH の ID)
  *   compareAfter(sent, rb)                   送った結果 sent ([{method, path, body, id}]) と 読み直し rb ({header, details}) を比べる
  *                                            → {ok, headerId, diffs:[{where, field, want, got, rowId}], extra:[明細 ID]} (fetch 0 · 表示用)
+ *   isTestNo(no)                             テスト契約番号 (LR-TEST-YYMM…) か (決定 D-20 ①)
+ *   batchBody(plan, base, batchId, csId)     buildPlan の結果 → 一括送信の本文 {contentType, url, body, parts} (changeset 1 つ · Content-ID 1.. ·
+ *                                            新規の明細の契約 bind = 「$ + 契約ヘッダーの Content-ID」 · 許可外 (DELETE · GET · PUT · 他の表) は throw)
+ *   batchParse(status, contentType, text, parts)  一括送信の応答 → {state: ok | rejected | unknown, made, ids, statuses, error}
+ *                                            ok = 全部 2xx (ids = 行ごとの ID) · rejected = 4xx/5xx が 1 つでも (一括なので 0 行) ·
+ *                                            unknown = 読めない (登録されたか分からない → 同じ契約番号を GET で読み直して確認)
  *
  * 原則: この中で fetch 0 · 実際の業者値 0 (値は呼ぶ側が渡す) · 自動番号 2 列 (cr49f_purchase_contract_id · cr49f_purchase_detail_id) は送らない (D-9 ③) ·
  *       remark · remark_no は送らない (空のまま · D-9 ⑧) · 日付は YYYY-MM-DD だけ (DateOnly)
@@ -25,12 +33,13 @@
 (function (root) {
   'use strict';
 
-  var VERSION = '0.3';
+  var VERSION = '0.4';
   var WRITE_SETS = ['cr49f_purchase_contracts', 'cr49f_purchase_details'];
   var HEADER_REF = '{{HEADER_ID}}';
   var BIND = '@odata.bind';   // Lookup の書き込み = {列}@odata.bind (D365 §12-4)
   var GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   var NO_RE = /^(LR|UC)-\d{4}[A-Z0-9]+$/;
+  var NO_TEST_RE = /^LR-TEST-\d{4}[A-Z0-9]+$/;   // テスト契約番号 (決定 D-20 ① · 例 LR-TEST-2612A1 · UC-TEST は無し)
 
   function str(v) { return v == null ? '' : String(v).trim(); }
   function lc(v) { return str(v).toLowerCase(); }
@@ -163,7 +172,7 @@
     var add = function (code, msg, block) { out.push({ code: code, msg: msg, block: block !== false }); };
     if (!e.packerId) add('NO_PACKER', '業者 (甲) を選んでください');
     if (!str(e.no)) add('NO_NO', '契約番号がありません');
-    else if (!NO_RE.test(str(e.no))) add('BAD_NO', '契約番号の形が違います (LR-YYMM略号N / UC-…): ' + e.no);
+    else if (!NO_RE.test(str(e.no)) && !NO_TEST_RE.test(str(e.no))) add('BAD_NO', '契約番号の形が違います (LR-YYMM略号N / UC-…): ' + e.no);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(ymd(e.date))) add('NO_DATE', '契約日がありません');
     if (!/^\d{4}-\d{2}-\d{2}$/.test(ymd(e.deadline))) add('NO_DEADLINE', '出荷期限がありません');
     else if (ymd(e.deadline) < ymd(e.date)) add('DEADLINE_BEFORE', '出荷期限が契約日より前です', false);
@@ -328,12 +337,148 @@
     return { ok: !diffs.length, headerId: hid, diffs: diffs, extra: extra };
   }
 
+  function isTestNo(no) { return NO_TEST_RE.test(str(no).toUpperCase()); }
+
+  // ── 一括送信 (Dataverse バッチ · R52 · 決定 D-20 ② (가)) — changeset 1 つ = 全部入るか 何も入らないか · fetch 0 · まだ どこからも呼ばない ──
+  var CRLF = '\r\n';
+  var DV_API = '/api/data/v9.2/';
+  var B_BOUNDARY_RE = /boundary=\x22?([^\x22;\s]+)\x22?/i;
+  var B_STATUS_RE = /^HTTP\/1\.1 (\d{3})/m;
+  var B_CID_RE = /^Content-ID:\s*(\S+)/mi;
+  var B_ENTITY_RE = /^OData-EntityId:\s*\S*\(([0-9a-f-]{36})\)\s*$/mi;
+
+  /** 新規の契約ヘッダー POST の Content-ID (1 から) · 無ければ 0 */
+  function batchHeaderCid(plan) {
+    for (var i = 0; i < (plan || []).length; i++) {
+      if (plan[i].method === 'POST' && str(plan[i].path) === WRITE_SETS[0]) return i + 1;
+    }
+    return 0;
+  }
+
+  /** 明細の契約 bind {{HEADER_ID}} → 「$n」 (n = 契約ヘッダーの Content-ID) · ほかの値は そのまま */
+  function batchRefBody(body, hcid) {
+    var o = {};
+    Object.keys(body || {}).forEach(function (k) {
+      var v = body[k];
+      if (typeof v === 'string' && v.indexOf(HEADER_REF) >= 0) {
+        var okRef = v === '/' + WRITE_SETS[0] + '(' + HEADER_REF + ')' || v === WRITE_SETS[0] + '(' + HEADER_REF + ')';
+        if (!hcid || k.slice(-BIND.length) !== BIND || !okRef) throw new Error('一括送信: 契約ヘッダーの参照を置き換えられません (' + k + ')');
+        o[k] = '$' + hcid;
+      } else o[k] = v;
+    });
+    return o;
+  }
+
+  function batchBody(plan, base, batchId, csId) {
+    plan = plan || [];
+    if (!plan.length) throw new Error('一括送信: 計画が空です');
+    base = str(base).replace(/\/+$/, '');
+    batchId = str(batchId) || 'batch_a01';
+    csId = str(csId) || 'changeset_a01';
+    var hcid = batchHeaderCid(plan), parts = [], L = ['--' + batchId, 'Content-Type: multipart/mixed; boundary=\x22' + csId + '\x22', ''];
+    plan.forEach(function (p, i) {
+      var cid = i + 1, m = str(p.method), isPost = m === 'POST';
+      if (!isPost && m !== 'PATCH') throw new Error('一括送信: POST · PATCH だけ (' + (m || '?') + ')');
+      if (!writeAllowed(m, p.path)) throw new Error('一括送信: 書き込み先が許可外 (' + m + ' ' + str(p.path) + ')');
+      var body = batchRefBody(p.body, hcid);
+      parts.push({ cid: cid, method: m, path: str(p.path), body: body });
+      L.push('--' + csId, 'Content-Type: application/http', 'Content-Transfer-Encoding: binary', 'Content-ID: ' + cid, '',
+        m + ' ' + base + DV_API + str(p.path) + ' HTTP/1.1', 'Content-Type: application/json; type=entry');
+      if (isPost) L.push('Prefer: return=representation');
+      L.push('', JSON.stringify(body));
+    });
+    L.push('--' + csId + '--', '', '--' + batchId + '--', '');
+    return { contentType: 'multipart/mixed; boundary=\x22' + batchId + '\x22', url: base + '/api/data/v9.2/$batch', body: L.join(CRLF), parts: parts };
+  }
+
+  // multipart 文 → 部分の配列 (閉じる境界が無ければ null)
+  function batchSplit(text, boundary) {
+    var t = String(text || '').split(CRLF).join('\n'), d = '--' + boundary;
+    if (t.indexOf(d + '--') < 0) return null;
+    var k = t.indexOf(d + '\n');
+    if (k < 0) return null;
+    var body = t.slice(k + d.length + 1).split('\n' + d + '--')[0];
+    return body.split('\n' + d + '\n').map(function (x) { return x.replace(/^\n+|\n+$/g, ''); });
+  }
+
+  // 応答 1 つ → 作った行の ID (OData-EntityId · または 本文 JSON の ID 列) · 変更 (PATCH) はパスの ID でもよい
+  function batchIdOf(part, p) {
+    var m = part.match(B_ENTITY_RE);
+    if (m) return m[1].toLowerCase();
+    var a = part.indexOf('{'), b = part.lastIndexOf('}');
+    if (a >= 0 && b > a) {
+      var o;
+      try { o = JSON.parse(part.slice(a, b + 1)); } catch (e) { return ''; }
+      var v = str(o && o[isSet(p.path, WRITE_SETS[0]) ? 'cr49f_purchase_contractid' : 'cr49f_purchase_detailid']);
+      if (GUID.test(v)) return v.toLowerCase();
+    }
+    return p.method === 'PATCH' ? pathId(p.path) : '';
+  }
+
+  function batchParse(status, contentType, text, parts) {
+    parts = parts || [];
+    var st = Number(status) || 0, okHttp = st >= 200 && st < 300, statuses = [];
+    var unk = function (why) {
+      return { state: 'unknown', made: null, ids: [], statuses: statuses, error: '応答を読めません (' + why + ') — 登録されたか分かりません · 同じ契約番号を COMPASS で読み直して確認してください' };
+    };
+    var rej = function (code, cid, msg) {
+      return { state: 'rejected', made: 0, ids: [], statuses: statuses,
+        error: 'COMPASS 一括送信 ' + code + (cid ? ' (Content-ID ' + cid + ')' : '') + ' — 一括なので 何も登録されていません' + (msg ? ': ' + msg : '') };
+    };
+    try {
+      var ct = String(contentType || ''), bm = ct.match(B_BOUNDARY_RE);
+      if (!bm || !/multipart\/mixed/i.test(ct)) {
+        if (st >= 400 && st < 500 && st !== 408) return rej(st, '', '');   // 要求ごと断られた (changeset は動いていない)
+        return unk(st ? 'HTTP ' + st + ' · 区切りなし' : '通信が切れた');
+      }
+      var outer = batchSplit(text, bm[1]);
+      if (!outer) return unk('バッチの区切りなし');
+      var resp = {}, err = '';
+      for (var i = 0; i < outer.length; i++) {
+        var o = outer[i], head = o.split('\n\n')[0], cm = head.match(B_BOUNDARY_RE);
+        if (cm && /multipart\/mixed/i.test(head)) {          // changeset の応答 (成功のとき)
+          var inner = batchSplit(o, cm[1]);
+          if (!inner) return unk('changeset の区切りなし');
+          for (var j = 0; j < inner.length; j++) {
+            var sm = inner[j].match(B_STATUS_RE), ci = inner[j].match(B_CID_RE);
+            if (!sm || !ci) return unk('状態 / Content-ID なし');
+            statuses.push([ci[1], Number(sm[1])]);
+            resp[ci[1]] = inner[j];
+          }
+        } else {                                              // 1 つだけの応答 (changeset が失敗したとき)
+          var s1 = o.match(B_STATUS_RE), c1 = o.match(B_CID_RE);
+          if (!s1) return unk('状態なし');
+          statuses.push([c1 ? c1[1] : '', Number(s1[1])]);
+          if (Number(s1[1]) >= 400 && !err) {
+            var a = o.indexOf('{'), b = o.lastIndexOf('}');
+            try { err = str(((JSON.parse(o.slice(a, b + 1)) || {}).error || {}).message).slice(0, 200); } catch (e) { err = ''; }
+          }
+        }
+      }
+      var bad = statuses.filter(function (x) { return x[1] >= 300; });
+      if (bad.length) return rej(bad[0][1], bad[0][0] || '?', err);
+      var want = parts.map(function (p) { return String(p.cid); }).sort().join(','), got = statuses.map(function (x) { return x[0]; }).sort().join(',');
+      if (!parts.length || want !== got) return unk('応答の数 / Content-ID が要求と合いません');
+      var ids = [];
+      for (var k = 0; k < parts.length; k++) {
+        var id = batchIdOf(resp[String(parts[k].cid)], parts[k]);
+        if (!id) return unk('Content-ID ' + parts[k].cid + ' の ID なし');
+        ids.push(id);
+      }
+      if (!okHttp) return unk('HTTP ' + st + ' なのに 中身は全部成功');
+      return { state: 'ok', made: parts.length, ids: ids, statuses: statuses, error: '' };
+    } catch (e) {
+      return unk((e && e.name) || 'Error');
+    }
+  }
+
   root.LEENAI_ENTRY = {
     VERSION: VERSION, WRITE_SETS: WRITE_SETS, HEADER_REF: HEADER_REF,
     packerStats: packerStats, itemStats: itemStats, priceWarn: priceWarn, inferRyakugo: inferRyakugo, suggestNo: suggestNo,
     tonOf: tonOf, price2: price2, pickFxEntity: pickFxEntity, pickFxFields: pickFxFields, pickRate: pickRate,
     checkEntry: checkEntry, buildPlan: buildPlan, writeAllowed: writeAllowed, resolveRef: resolveRef,
-    afterHeaderId: afterHeaderId, compareAfter: compareAfter
+    afterHeaderId: afterHeaderId, compareAfter: compareAfter,
+    isTestNo: isTestNo, batchHeaderCid: batchHeaderCid, batchBody: batchBody, batchParse: batchParse
   };
 })(typeof window !== 'undefined' ? window : this);
 /* ✦ Powered by LEENAI Automation System */

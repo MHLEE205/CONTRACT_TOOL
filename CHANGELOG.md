@@ -3,6 +3,15 @@
 > 위가 새 판. 판 번호는 화면 (`LEENAI.init` version) · 이 파일 · `index.html` 머리 주석 세 곳이 같다.
 > `v3/` 줄 (`## v3/ …`) 은 `v3/index.html` 의 판 (개발판 · 따로 셈). 직원 화면 판은 `## v숫자` 줄.
 
+## v3/ 3.1.0-dev.7 — 2026-12-03
+
+- ③ 契約入力 점검: テスト契約番号 `LR-TEST-YYMM…` (예 `LR-TEST-2612A1`) 을 받음 (R52 · 결정 D-20 ①) — 전: `BAD_NO` 로 막힘 / 뒤: 통과 · `UC-TEST-…` 는 전처럼 `BAD_NO` · `BAD_NO` 문구 변경 0
+  - 번호 추천 (`suggestNo` · 같은 머리 최대 + 1) · 略号 추정 (`inferRyakugo`) 은 TEST 번호가 섞여도 결과 같음 (머리가 `LR-YYMM` 과 다름) → 고침 0
+  - 중복 GET (R47) 은 TEST 번호에도 그대로 돎 (같은 번호 있으면 `DUP_NO`)
+- `v3/lib/entry.js` v0.3 → v0.4: 一括送信 (Dataverse `$batch`) 순수 함수 `batchBody` · `batchParse` · `batchHeaderCid` 더함 (결정 D-20 ② (가)) — changeset 1 개 · 명세 bind = `$1` · 허용 표 2 개의 POST · PATCH 만 (DELETE · GET · PUT · 다른 표 = throw) · 응답 = ok / rejected (0 행) / unknown
+  - **아직 어디에서도 부르지 않음** — `runPlan` · `dvWrite` · 드라이런 카드 · 화면 변경 0 (지금 판은 전처럼 하나씩 보냄 · 연결은 다음 판)
+- 쓰기 스위치 `A01_COMPASS_WRITE = false` 그대로 · ④ 契約書・送付 (rc.6) 변경 0 · `使い方.html` 판 표기 3 곳만 · 직원 화면 v2.0.8 변경 0
+
 ## v3/ 3.1.0-dev.6 — 2026-12-01
 
 - ③ 契約入力 「COMPASS 登録」 新規: 契約ヘッダー POST 를 실제로 보냈는데 (드라이런 아님) 응답에 계약 id 가 없으면 명세를 보내지 않고 멈춤 (R51 · R49 후보 A · 업무 규칙 변경 0 · 새 GET 0 · 쓰기 0):
