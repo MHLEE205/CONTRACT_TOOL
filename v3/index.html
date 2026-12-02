@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- CONTRACT_TOOL v3/ · 3.1.0-dev.7 · 2026-12-03 · ③ 契約入力 (開発版 · COMPASS 登録 = ドライラン) · ④ 契約書・送付 ① 一覧 (まとめて承認 · PDF 作成 · 手動送付) · ② 確認・承認 · ③ メール確認・送付 (リリース候補 rc.6 と同じ · 社員メニュー未接続) · ✦ Powered by LEENAI Automation System -->
+<!-- CONTRACT_TOOL v3/ · 3.1.0-dev.8 · 2026-12-03 · ③ 契約入力 (開発版 · COMPASS 登録 = ドライラン) · ④ 契約書・送付 ① 一覧 (まとめて承認 · PDF 作成 · 手動送付) · ② 確認・承認 · ③ メール確認・送付 (リリース候補 rc.6 と同じ · 社員メニュー未接続) · ✦ Powered by LEENAI Automation System -->
 <html lang="ja" data-theme="dark">
 <head>
 <meta charset="UTF-8">
@@ -276,7 +276,7 @@ body{min-height:100vh;font-size:14px;}
   </main>
   <!-- ③ 契約入力 (3.1.0-dev · 設計 v0.5 §③ · v2.0.8 の 15 段階を 6 段階にまとめる) -->
   <main class="v3-main" id="v3Entry" style="display:none">
-    <div class="v3-dev">開発版 (3.1.0-dev.7) — ③ 契約入力 · 「COMPASS 登録 (ドライラン)」 は送る内容を表示するだけ (COMPASS は変わりません) · 社員メニュー未接続</div>
+    <div class="v3-dev">開発版 (3.1.0-dev.8) — ③ 契約入力 · 「COMPASS 登録 (ドライラン)」 は送る内容を表示するだけ (COMPASS は変わりません) · 社員メニュー未接続</div>
     <div class="e-prog" id="eProg"></div>
     <div class="v3-msg" id="eMsgs"></div>
     <div class="v3-dbody">
@@ -289,13 +289,13 @@ body{min-height:100vh;font-size:14px;}
 
 <script>
 // ══════════════════════════════════════════════════════
-// CONTRACT_TOOL v3/ 3.1.0-dev.7 — ③ 契約入力 (開発版 · COMPASS 登録 = ドライラン) · ④ 契約書・送付 ① 一覧 (まとめて承認 · PDF 作成 · 手動送付) · ② 確認・承認 · ③ メール確認・送付
-// ③ 契約入力: COMPASS 書き込み = dvWrite だけ · A01_COMPASS_WRITE = false の間は fetch 0 (送る内容を返すだけ) · 許可 = cr49f_purchase_contracts · cr49f_purchase_details の POST · PATCH
+// CONTRACT_TOOL v3/ 3.1.0-dev.8 — ③ 契約入力 (開発版 · COMPASS 登録 = ドライラン) · ④ 契約書・送付 ① 一覧 (まとめて承認 · PDF 作成 · 手動送付) · ② 確認・承認 · ③ メール確認・送付
+// ③ 契約入力: COMPASS 書き込み = dvBatch (一括 · 既定) · dvWrite (一件ずつ) だけ · A01_COMPASS_WRITE = false の間は fetch 0 (送る内容を返すだけ) · 許可 = cr49f_purchase_contracts · cr49f_purchase_details の POST · PATCH
 // ④: COMPASS = GET のみ · Graph の書き込み = siteId (送付記録リスト) が入るまで 0:
 //   送付記録リストの行 (grSend) · PDF 変換の一時ファイル (自分の OneDrive LEENAI_tmp/) と PDF 保存 (古紙購買契約書/YYYY-MM/ · 上書きなし) (grFile) ·
 //   メール 下書き → 読み直し → 送付 (/me/messages · grMail) — どれも許可した場所以外は拒否
 // ══════════════════════════════════════════════════════
-const V3_VERSION = '3.1.0-dev.7';
+const V3_VERSION = '3.1.0-dev.8';
 const GRAPH = 'https://graph.microsoft.com/v1.0/';
 // SharePoint の場所 (値は場所のみ · 業者データは無し) — driveId = leenearsite1 「RPA Project」 文書ライブラリ (rc.4 · 既定の Shared Documents ではない)
 //   住所録 = ライブラリ直下 · 設定・画像 = A-01/settings/ · PDF = 古紙購買契約書/YYYY-MM/ (既存「3.　古紙購買契約書」(マクロ) とは別)
@@ -1155,6 +1155,9 @@ async function manualSend() {
 // ★ COMPASS 書き込みスイッチ — false = ドライラン (送る内容を画面に出すだけ · fetch 0)。
 //   true にする前に: 決定 D-9 ⑦ (TEST 番号 1 件) の手順を足すこと。登録後の読み直し照合 (設計 v0.5 §③) = R45 済 (afterCheckE)。
 const A01_COMPASS_WRITE = false;
+// 送り方 (R53 · 決定 D-20 ②) — 'batch' = 一括送信 1 回 (全部入るか 何も入らないか · 既定) / 'single' = 一件ずつ (途中で止まると 「途中で止まりました」 カード)
+//   一括が使えない時に 自動で 一件ずつに切り替える仕組みは 入れていない (決定待ち)
+const A01_WRITE_MODE = 'batch';
 // COMPASS 為替表 — 空 = 画面が メタデータ (EntityDefinitions · GET) で「exchange」を含む表を探す · 分かったら ここに入れる
 const A01_FX = { set: '', dateField: '', rateField: '' };
 const E = window.LEENAI_ENTRY;
@@ -1164,7 +1167,7 @@ const ES = { loaded: false, loading: false, step: 0, mode: 'new', kind: 'LR', ms
   packers: [], contracts: [], detailsBy: {}, items: [], book: null, ryk: {}, addr: null,
   q: '', packerId: '', date: '', deadline: '', pay: '', payBook: '', payCompass: '',
   fxMeta: null, fx: null, rate: null, details: [], no: '', noManual: false,
-  reviseNo: '', revise: null, dup: null, dupFor: '', dry: null, after: null, busy: false };
+  reviseNo: '', revise: null, dup: null, dupFor: '', dry: null, after: null, half: null, busy: false };
 
 function endOfMonthOf(d) { const x = new Date(d + 'T00:00:00'); return isNaN(x) ? '' : ymdOf(new Date(x.getFullYear(), x.getMonth() + 1, 0)); }
 function eUser() { return (LEENAI.user && (LEENAI.user.email || LEENAI.user.name)) || ''; }
@@ -1193,6 +1196,9 @@ function writeErrE(e, kind) { const x = e instanceof Error ? e : new Error(Strin
 function dryFailMsgE(e, mode) {
   const m = (e && e.message) || String(e);
   if (e && e.kind === 'noid') return '契約ヘッダーの応答に ID がありません — 明細は送っていません (ヘッダーは登録された可能性があります · COMPASS で確認してください)';
+  if (e && e.batch && e.kind === 'rejected') return 'COMPASS が 受け付けませんでした — 何も 登録されていません (' + m + ')';   // 一括 (R53)
+  if (e && e.batch && e.kind === 'unknown') return 'COMPASS の応答を確認できませんでした (登録された可能性があります · ' + m + ')' +
+    (mode === 'new' ? ' — 同じ 契約番号 で もう一度 押すと 先に 重複確認 します' : ' — もう一度押すと 同じ内容を もう一度 送ります');
   if (!e || e.kind !== 'unknown') return 'ドライランできません: ' + m;
   return 'COMPASS の応答を確認できませんでした (登録された可能性があります · ' + m + ')' +
     (mode === 'new' ? ' — もう一度押すと 同じ契約番号を確認してから 送ります' : ' — もう一度押すと 同じ内容を もう一度 送ります');
@@ -1205,15 +1211,88 @@ function headerNoIdE(p, r) {
 async function runPlan(plan) {
   const out = [];
   let hid = '';
-  for (const p of plan) {
+  for (let i = 0; i < plan.length; i++) {
+    const p = plan[i];
     const body = hid ? E.resolveRef(p.body, hid) : p.body;
-    const r = await dvWrite(p.method, p.path, body);
-    if (headerNoIdE(p, r)) { const x = writeErrE(new Error('COMPASS POST ' + p.path + ': 応答に ID なし'), 'noid'); x.sent = out.length + 1; throw x; }   // 明細に {{HEADER_ID}} を送らない (R51)
+    let r;
+    try {
+      r = await dvWrite(p.method, p.path, body);
+      if (headerNoIdE(p, r)) { const x = writeErrE(new Error('COMPASS POST ' + p.path + ': 応答に ID なし'), 'noid'); x.sent = out.length + 1; throw x; }   // 明細に {{HEADER_ID}} を送らない (R51)
+    } catch (e) { throw stopAtE(e, plan, out, i); }   // 途中で止まった (R53 · 送れた分 · 止まった要求 · 送っていない分を付ける)
     if (p.method === 'POST' && p.path === 'cr49f_purchase_contracts' && r && r.cr49f_purchase_contractid) hid = r.cr49f_purchase_contractid;
     const rid = p.method === 'POST' && r ? (r.cr49f_purchase_contractid || r.cr49f_purchase_detailid || '') : '';   // 応答 ID (照合用)
     out.push({ method: p.method, path: p.path, url: LEENAI.DV_URL + '/api/data/v9.2/' + p.path, body: body, note: p.note, dry: !!(r && r.dryRun), id: rid });
   }
   return out;
+}
+// 止まった時の情報 (R53) — done = 送れた分 (runPlan の結果と同じ形) · failed = 止まった要求 · rest = 送っていない要求
+function stopAtE(e, plan, done, i) {
+  const x = e instanceof Error ? e : new Error(String(e));
+  const brief = p => ({ method: p.method, path: p.path, note: p.note });
+  x.done = done.slice(); x.failed = brief(plan[i]); x.rest = plan.slice(i + 1).map(brief);
+  return x;
+}
+// 一件ずつで 途中まで送れてしまったか (R53 · 送れた分がある · またはヘッダーの応答に ID なし) → 「途中で止まりました」 カード
+function halfOfE(e, mode) {
+  if (writeModeE() !== 'single' || !e || !e.done || !e.failed) return null;
+  if (!e.done.some(r => !r.dry) && e.kind !== 'noid') return null;
+  return { kind: e.kind || '', done: e.done, failed: e.failed, rest: e.rest || [], headerId: E.afterHeaderId(e.done), no: ES.no.trim().toUpperCase(), mode: mode };
+}
+
+// ── 一括送信 (R53 · 決定 D-20 ② (가)) — 本文 = lib/entry.js batchBody · 応答 = batchParse · スイッチ OFF = fetch 0 ──
+function writeModeE() { return A01_WRITE_MODE === 'single' ? 'single' : 'batch'; }
+async function runWriteE(plan) { return writeModeE() === 'single' ? runPlan(plan) : runPlanBatch(plan); }
+async function dvBatch(b) {
+  if (!b || !b.body || String(b.url || '').indexOf(LEENAI.DV_URL + '/api/data/v9.2/') !== 0) throw new Error('COMPASS: 一括送信の本文 · 宛先が違います');
+  if (!A01_COMPASS_WRITE) return { dryRun: true };
+  const token = await LEENAI.auth.token('dataverse');
+  let res = null, text = '';
+  try {
+    res = await fetch(b.url, { method: 'POST', headers: { 'Authorization': 'Bearer ' + token, 'OData-MaxVersion': '4.0', 'OData-Version': '4.0',
+      'Accept': 'application/json', 'Content-Type': b.contentType }, body: b.body });
+    text = await res.text();
+  } catch (e) { return E.batchParse(0, '', '', b.parts); }      // 通信切れ · 読めない = unknown (登録されたか分からない)
+  return E.batchParse(res.status, res.headers.get('content-type') || '', text, b.parts);
+}
+// 一括 1 回で送る → runPlan と同じ形の配列 (+ batch = {n, body}) · rejected = 何も登録されていない · unknown = 分からない (どちらも投げる · 途中カードなし)
+async function runPlanBatch(plan) {
+  const b = E.batchBody(plan, LEENAI.DV_URL);
+  const r = await dvBatch(b);
+  const row = (p, body, dry, id) => ({ method: p.method, path: p.path, url: LEENAI.DV_URL + '/api/data/v9.2/' + p.path, body: body, note: p.note, dry: dry, id: id });
+  let out;
+  if (r && r.dryRun) out = plan.map(p => row(p, p.body, true, ''));
+  else if (r && r.state === 'ok') {
+    const hc = E.batchHeaderCid(plan), hid = hc ? r.ids[hc - 1] : '';
+    out = plan.map((p, i) => row(p, hid ? E.resolveRef(p.body, hid) : p.body, false, p.method === 'POST' ? r.ids[i] : ''));
+  } else {
+    const x = writeErrE(new Error((r && r.error) || 'COMPASS 一括送信: 応答なし'), r && r.state === 'rejected' ? 'rejected' : 'unknown');
+    x.batch = true;
+    throw x;
+  }
+  out.batch = { n: plan.length, body: b.body };
+  return out;
+}
+// 「途中で止まりました」 カード (一件ずつの時だけ · R53 · 決定 D-20 ② (나)) — 出ている間は 登録ボタンを止める · 「最初から」 で解除
+function halfCardE(h) {
+  if (!h) return '';
+  const tbl = s => esc(String(s || '').split('(')[0]);
+  const failMark = h.kind === 'rejected' ? '✖ 断られた' : h.kind === 'noid' ? '？ 届いた (ID なし)' : h.kind === 'unknown' ? '？ 届いたか不明' : '✖ 止まった';
+  const rows = h.done.map(r => ['✔ 送った', r, r.id || (String(r.path).match(/\(([^)]+)\)$/) || ['', ''])[1]])   // 作った行 = 応答 ID · 変更した行 = パスの ID
+    .concat([[failMark, h.failed, '']]).concat(h.rest.map(r => ['✖ 送っていない', r, '']));
+  return '<div id="eHalf" class="v3-card" data-half="' + esc(h.kind || 'stop') + '" style="gap:6px;border-color:var(--warn)">' +
+    '<div class="v3-ck ng"><span class="i">⚠</span><span class="l">途中で止まりました — COMPASS で この 契約 を 確認 · 整理 してください (TOOL は 削除しません)</span></div>' +
+    '<div class="v3-grid"><span>契約番号</span><b>' + esc(h.no) + '</b><span>契約ヘッダー ID</span><span>' + (h.headerId ? esc(h.headerId) : '<span class="v3-ng">分かりません (契約番号で COMPASS を確認)</span>') + '</span></div>' +
+    '<div class="e-tbl"><table><thead><tr><th>#</th><th>結果</th><th>表</th><th>メソッド</th><th>内容</th><th>ID</th></tr></thead><tbody>' +
+    rows.map((x, i) => '<tr data-half-row="' + esc(x[0].charAt(0)) + '"><td>' + (i + 1) + '</td><td' + (x[0].charAt(0) === '✔' ? '' : ' class="v3-ng"') + '>' + esc(x[0]) + '</td><td>' + tbl(x[1].path) + '</td><td>' + esc(x[1].method) +
+      '</td><td class="v3-sub">' + esc(x[1].note || '') + '</td><td class="v3-sub">' + esc(x[2]) + '</td></tr>').join('') + '</tbody></table></div>' +
+    '<p class="v3-note">この画面からは もう一度 登録できません (同じ契約が もう一つ できるのを防ぐため) — 入力をやり直す時は 「最初から」</p>' +
+    '<div class="v3-acts"><div style="flex:1 1 auto"></div><button class="v3-btn" data-act="restart">最初から</button></div></div>';
+}
+function restartE() {
+  Object.assign(ES, { step: 0, mode: 'new', kind: 'LR', msgs: [], q: '', packerId: '', addr: null, pay: '', payBook: '', payCompass: '', details: [],
+    no: '', noManual: false, reviseNo: '', revise: null, dup: null, dupFor: '', dry: null, after: null, half: null });
+  ES.date = ymdOf(new Date()); ES.deadline = endOfMonthOf(ES.date);
+  renderEntry(); loadFx(); window.scrollTo(0, 0);
 }
 // 登録後の読み直し照合 (R45 · 設計 v0.5 §③) — ドライランの時は GET 0 · 違いがあっても 表示だけ (書き直し · 削除 0 · 決定 D-20 前)
 async function afterCheckE(sent) {
@@ -1521,7 +1600,7 @@ function eStep4() {
 function eStep5() {
   const p = ePacker(), checks = entryChecks(), block = checks.filter(c => c.block);
   const sub = ES.details.reduce((s, d) => s + amountOf(d), 0);
-  const dryOk = !block.length && !ES.busy;
+  const dryOk = !block.length && !ES.busy && !ES.half;
   return '<p class="e-q">登録内容の確認</p>' +
     (ES.mode === 'revise' ? '<div class="v3-msg"><div class="w">変更 (Revise) — COMPASS の ' + esc(ES.no) + ' の同じ行を変更します</div></div>' : '') +
     '<div class="e-tbl"><table style="min-width:0"><tbody>' +
@@ -1539,11 +1618,15 @@ function eStep5() {
       '<div class="v3-ck ' + (c.block ? 'ng' : 'na') + '" data-eck="' + esc(c.code) + '"><span class="i">' + (c.block ? '⚠' : 'ⓘ') + '</span><span class="l">' + esc(c.msg) + '</span></div>').join('')
       : '<div class="v3-ck ok" data-eck="OK"><span class="i">✓</span><span class="l">点検 OK (同じ番号なし · 数量 整数トン · 為替あり)</span></div>') + '</div>' +
     '<div class="v3-acts"><div style="flex:1 1 auto"></div><button class="v3-btn pri" id="btnDry" data-act="dry"' + (dryOk ? '' : ' disabled') + ' title="' +
-      esc(dryOk ? '送る内容を表示するだけ (COMPASS は変わりません)' : '登録できません: ' + block.map(c => c.msg).join(' / ')) + '">COMPASS 登録 (ドライラン)</button></div>' +
-    (ES.dry ? '<div id="eDry" class="v3-card" style="gap:6px"><h3>' + (ES.dry.every(r => r.dry) ? '送る内容 (ドライラン · ' + ES.dry.length + ' 件 · 送っていません)' : '送った内容 (' + ES.dry.length + ' 件)') + ' <small>書き込み = ' + (A01_COMPASS_WRITE ? 'ON' : 'OFF (A01_COMPASS_WRITE = false)') + '</small></h3>' +
+      esc(dryOk ? '送る内容を表示するだけ (COMPASS は変わりません)' : ES.half ? '途中で止まりました — 「最初から」 で やり直してください' : '登録できません: ' + block.map(c => c.msg).join(' / ')) + '">COMPASS 登録 (ドライラン)</button></div>' +
+    halfCardE(ES.half) +
+    (ES.dry ? '<div id="eDry" class="v3-card" data-batch="' + (ES.dry.batch ? ES.dry.batch.n : 0) + '" style="gap:6px"><h3>' + (ES.dry.batch
+        ? (ES.dry.every(r => r.dry) ? '送る内容 (ドライラン · 一括送信 1 回 · 中身 ' + ES.dry.batch.n + ' 件 · 送っていません)' : '送った内容 (一括送信 1 回 · 中身 ' + ES.dry.batch.n + ' 件)')
+        : (ES.dry.every(r => r.dry) ? '送る内容 (ドライラン · ' + ES.dry.length + ' 件 · 送っていません)' : '送った内容 (' + ES.dry.length + ' 件)')) + ' <small>書き込み = ' + (A01_COMPASS_WRITE ? 'ON' : 'OFF (A01_COMPASS_WRITE = false)') + '</small></h3>' +
       ES.dry.map((r, i) => '<div data-dry="' + i + '"><div style="font-size:13px"><b>' + (i + 1) + '. ' + esc(r.method) + '</b> <span class="v3-sub">' + esc(r.note) + '</span></div>' +
         '<pre class="e-pre">' + esc(r.method + ' ' + r.url + '\n' + JSON.stringify(r.body, null, 2)) + '</pre></div>').join('') +
       '<p class="v3-note">' + esc(E.HEADER_REF) + ' = 1 の 契約 POST の応答 ID (本番で入る) · 自動番号 (cr49f_purchase_contract_id · cr49f_purchase_detail_id) · remark · remark_no は送りません</p>' +
+      (ES.dry.batch ? '<details data-batch-body><summary class="v3-sub">一括送信の本文 (1 回で送る中身 · ' + esc(E.HEADER_REF) + ' は 本文の中で 「$1」 = 1 の 契約 POST)</summary><pre class="e-pre">' + esc(ES.dry.batch.body) + '</pre></details>' : '') +
       afterCardE(ES.after) + '</div>' : '');
 }
 
@@ -1622,10 +1705,11 @@ async function onEntryClick(e) {
     if (ES.step === E_STEPS.length - 1) await checkDupE();
   }
   else if (act === 'dry') await dryRunE();
+  else if (act === 'restart') restartE();
 }
 
 async function dryRunE() {
-  if (ES.busy) return;
+  if (ES.busy || ES.half) return;                // 途中で止まった後は 「最初から」 まで送らない (R53 · 同じ契約が もう一つ できるのを防ぐ)
   ES.msgs = [];                                  // 前の警告を消す (今回の警告だけ残す · R47)
   ES.busy = true; renderEntry();                 // 実行中はボタンを止める (二重押し防止)
   try {
@@ -1633,8 +1717,8 @@ async function dryRunE() {
     ES.after = null;
     if (entryChecks().some(c => c.block)) ES.dry = null;   // 止める (理由は 点検 の行に出る)
     else {
-      try { ES.dry = await runPlan(E.buildPlan(entryObj())); }
-      catch (e) { ES.dry = null; ES.msgs = [['w', dryFailMsgE(e, ES.mode)]]; }   // 応答不明は 別の文 (R50)
+      try { ES.dry = await runWriteE(E.buildPlan(entryObj())); }
+      catch (e) { ES.dry = null; ES.msgs = [['w', dryFailMsgE(e, ES.mode)]]; ES.half = halfOfE(e, ES.mode); }   // 応答不明は 別の文 (R50) · 一件ずつで途中まで = カード (R53)
       if (ES.dry) ES.after = await afterCheckE(ES.dry);
     }
   } finally { ES.busy = false; }
@@ -1668,7 +1752,7 @@ async function startV3() {
 LEENAI.init({
   sys:     'A-01',
   name:    '営業支援ツール v3 (リリース候補)',
-  version: '3.1.0-dev.7',
+  version: '3.1.0-dev.8',
   date:    '2026-12-03',
   desc:    '③ 契約入力 (開発版 · COMPASS 登録はドライラン) · ④ 契約書・送付 一覧 (まとめて承認 · 手動送付) · 確認・承認 · メール確認・送付 (リリース候補 · 送付記録リスト作成前は承認・PDF 保存・送付 OFF)',
   // リストができたら: 行・PDF 保存 (Sites.ReadWrite.All) · 一時 docx (Files.ReadWrite) · 下書き → 送付 (Mail.ReadWrite · Mail.Send) — それまでは追加なし
