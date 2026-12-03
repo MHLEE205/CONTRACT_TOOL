@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- CONTRACT_TOOL v3/ · 3.1.0-dev.11 · 2026-12-03 · ③ 契約入力 (開発版 · COMPASS 登録 = ドライラン) · ④ 契約書・送付 ① 一覧 (まとめて承認 · PDF 作成 · 手動送付) · ② 確認・承認 · ③ メール確認・送付 (リリース候補 rc.6 と同じ · 社員メニュー未接続) · ✦ Powered by LEENAI Automation System -->
+<!-- CONTRACT_TOOL v3/ · 3.1.0-dev.12 · 2026-12-03 · ③ 契約入力 (開発版 · COMPASS 登録 = ドライラン) · ④ 契約書・送付 ① 一覧 (まとめて承認 · PDF 作成 · 手動送付) · ② 確認・承認 · ③ メール確認・送付 (リリース候補 rc.6 と同じ · 社員メニュー未接続) · ✦ Powered by LEENAI Automation System -->
 <html lang="ja" data-theme="dark">
 <head>
 <meta charset="UTF-8">
@@ -276,7 +276,7 @@ body{min-height:100vh;font-size:14px;}
   </main>
   <!-- ③ 契約入力 (3.1.0-dev · 設計 v0.5 §③ · v2.0.8 の 15 段階を 6 段階にまとめる) -->
   <main class="v3-main" id="v3Entry" style="display:none">
-    <div class="v3-dev" id="eDevBanner">開発版 (3.1.0-dev.11) — ③ 契約入力 · 「COMPASS 登録 (ドライラン)」 は送る内容を表示するだけ (COMPASS は変わりません) · 社員メニュー未接続</div>
+    <div class="v3-dev" id="eDevBanner">開発版 (3.1.0-dev.12) — ③ 契約入力 · 「COMPASS 登録 (ドライラン)」 は送る内容を表示するだけ (COMPASS は変わりません) · 社員メニュー未接続</div>
     <div class="e-prog" id="eProg"></div>
     <div class="v3-msg" id="eMsgs"></div>
     <div class="v3-dbody">
@@ -289,13 +289,13 @@ body{min-height:100vh;font-size:14px;}
 
 <script>
 // ══════════════════════════════════════════════════════
-// CONTRACT_TOOL v3/ 3.1.0-dev.11 — ③ 契約入力 (開発版 · COMPASS 登録 = ドライラン) · ④ 契約書・送付 ① 一覧 (まとめて承認 · PDF 作成 · 手動送付) · ② 確認・承認 · ③ メール確認・送付
+// CONTRACT_TOOL v3/ 3.1.0-dev.12 — ③ 契約入力 (開発版 · COMPASS 登録 = ドライラン) · ④ 契約書・送付 ① 一覧 (まとめて承認 · PDF 作成 · 手動送付) · ② 確認・承認 · ③ メール確認・送付
 // ③ 契約入力: COMPASS 書き込み = dvBatch (一括 · 既定) · dvWrite (一件ずつ) だけ · A01_COMPASS_WRITE = false の間は fetch 0 (送る内容を返すだけ) · 許可 = cr49f_purchase_contracts · cr49f_purchase_details の POST · PATCH
 // ④: COMPASS = GET のみ · Graph の書き込み = siteId (送付記録リスト) が入るまで 0:
 //   送付記録リストの行 (grSend) · PDF 変換の一時ファイル (自分の OneDrive LEENAI_tmp/) と PDF 保存 (古紙購買契約書/YYYY-MM/ · 上書きなし) (grFile) ·
 //   メール 下書き → 読み直し → 送付 (/me/messages · grMail) — どれも許可した場所以外は拒否
 // ══════════════════════════════════════════════════════
-const V3_VERSION = '3.1.0-dev.11';
+const V3_VERSION = '3.1.0-dev.12';
 const GRAPH = 'https://graph.microsoft.com/v1.0/';
 // SharePoint の場所 (値は場所のみ · 業者データは無し) — driveId = leenearsite1 「RPA Project」 文書ライブラリ (rc.4 · 既定の Shared Documents ではない)
 //   住所録 = ライブラリ直下 · 設定・画像 = A-01/settings/ · PDF = 古紙購買契約書/YYYY-MM/ (既存「3.　古紙購買契約書」(マクロ) とは別)
@@ -1159,6 +1159,9 @@ const A01_COMPASS_WRITE = false;
 //   スイッチ ON の間: TEST 番号 (LR-TEST-…) でない · 変更 (Revise) = 点検で止める (lib/entry.js writeLock) · スイッチ OFF の間は 何も変わらない
 //   外す (false にする) のは 決定待ち — 画面 · URL からは変えられない (定数だけ)
 const A01_WRITE_TEST_ONLY = true;
+// 書き込み ON の間に この画面で 登録に成功した番号 (R58 · 決定 D-9 ⑦ TEST 1 件) — 空でなければ 番号に関係なく 登録ボタンを止める (writeLock WRITE_ONE_DONE)
+//   画面のメモリだけ (「最初から」 では 消えない · 画面を開き直すと 空) · スイッチ OFF の間は 入れない (ドライランは 何回でも)
+let E_DONE_NO = '';
 // 送り方 (R53 · 決定 D-20 ②) — 'batch' = 一括送信 1 回 (全部入るか 何も入らないか · 既定) / 'single' = 一件ずつ (途中で止まると 「途中で止まりました」 カード)
 //   一括が使えない時に 自動で 一件ずつに切り替える仕組みは 入れていない (決定待ち)
 const A01_WRITE_MODE = 'batch';
@@ -1515,7 +1518,7 @@ function entryObj() {
 function entryChecks() {
   const o = entryObj();
   return E.checkEntry(o, { dup: ES.dupFor === ES.no.trim().toUpperCase() ? ES.dup : null, payBook: ES.payBook })
-    .concat(E.writeLock(o, { write: A01_COMPASS_WRITE, testOnly: A01_WRITE_TEST_ONLY }));   // R57: スイッチ OFF = [] (点検 · ドライラン 変更 0)
+    .concat(E.writeLock(o, { write: A01_COMPASS_WRITE, testOnly: A01_WRITE_TEST_ONLY, doneNo: E_DONE_NO }));   // R57 · R58: スイッチ OFF = [] (点検 · ドライラン 変更 0)
 }
 
 function stepOk(i) {
@@ -1745,6 +1748,7 @@ async function dryRunE() {
     else {
       try { ES.dry = await runWriteE(E.buildPlan(entryObj())); }
       catch (e) { ES.dry = null; ES.msgs = [['w', dryFailMsgE(e, ES.mode)]]; ES.half = halfOfE(e, ES.mode); }   // 応答不明は 別の文 (R50) · 一件ずつで途中まで = カード (R53)
+      if (A01_COMPASS_WRITE && ES.dry && ES.dry.length && ES.dry.every(r => !r.dry)) E_DONE_NO = entryObj().no || '-';   // R58: 実際に登録できた (ok) = 1 件 · 失敗 · 不明 · 途中 は 数えない
       if (ES.dry) ES.after = await afterCheckE(ES.dry);
     }
   } finally { ES.busy = false; }
@@ -1778,7 +1782,7 @@ async function startV3() {
 LEENAI.init({
   sys:     'A-01',
   name:    '営業支援ツール v3 (リリース候補)',
-  version: '3.1.0-dev.11',
+  version: '3.1.0-dev.12',
   date:    '2026-12-03',
   desc:    '③ 契約入力 (開発版 · ' + E_WTXT.desc + ') · ④ 契約書・送付 一覧 (まとめて承認 · 手動送付) · 確認・承認 · メール確認・送付 (リリース候補 · 送付記録リスト作成前は承認・PDF 保存・送付 OFF)',
   // リストができたら: 行・PDF 保存 (Sites.ReadWrite.All) · 一時 docx (Files.ReadWrite) · 下書き → 送付 (Mail.ReadWrite · Mail.Send) — それまでは追加なし

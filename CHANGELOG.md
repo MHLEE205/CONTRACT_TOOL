@@ -3,6 +3,13 @@
 > 위가 새 판. 판 번호는 화면 (`LEENAI.init` version) · 이 파일 · `index.html` 머리 주석 세 곳이 같다.
 > `v3/` 줄 (`## v3/ …`) 은 `v3/index.html` 의 판 (개발판 · 따로 셈). 직원 화면 판은 `## v숫자` 줄.
 
+## v3/ 3.1.0-dev.12 — 2026-12-03
+
+- ③ 契約入力 쓰기 스위치를 켠 동안 1 건 성공 뒤 버튼 잠금 (R58 · 결정 D-9 ⑦ TEST 1 건) — 이 화면에서 등록이 성공 (一括 ok · 一件ずつ 전부 ok) 1 번 나면 그 뒤로는 번호와 상관없이 確認 단계 점검에 막힘 줄 「書き込み ON の間は 1 件だけ登録できます (この画面で登録済み: {번호} · 次の登録は 決定のあとで)」 · 버튼 꺼짐
+  - 실패 (rejected) · 모름 (unknown) · 一件ずつ 途中で止まりました 는 세지 않음 · 「最初から」 로는 풀리지 않음 · 화면을 다시 열면 풀림 (화면 메모리 `E_DONE_NO` 만)
+- `lib/entry.js` v0.8 — `writeLock(e, flags)` 의 `flags.doneNo` (있으면 `WRITE_ONE_DONE`) · 스위치 false 면 전처럼 빈 결과
+- 쓰기 스위치 `A01_COMPASS_WRITE = false` 그대로 (점검 · 드라이런 · 화면 글자 변경 0 · 판 번호만) · `A01_WRITE_TEST_ONLY = true` · `A01_WRITE_MODE = 'batch'` 그대로 · `使い方.html` 판 표기 3 곳만 · 직원 화면 (`index.html` v2.0.8) 변경 0 · 메뉴 연결 0
+
 ## v3/ 3.1.0-dev.11 — 2026-12-03
 
 - ③ 契約入力 버튼 · title · 머리 띠 · 옆 note · 화면 설명 (`desc`) 글자를 쓰기 스위치 `A01_COMPASS_WRITE` 에 따라 (R57) — false = 앞 판과 한 글자도 같음 (「COMPASS 登録 (ドライラン)」 등 · 판 번호만 다름) / true = 「COMPASS に登録 (書き込み ON · TEST 番号のみ)」 · 머리 띠 「書き込み ON — 「COMPASS に登録」 は COMPASS に実際に登録します (TEST 番号 LR-TEST-… の新規のみ)」 · note 「書き込みスイッチ ON (実際に登録 · TEST 番号のみ)」 (`E_WTXT` · 머리 띠는 스크립트가 한 번 바꿈)
