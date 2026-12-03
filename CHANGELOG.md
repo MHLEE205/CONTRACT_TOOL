@@ -3,6 +3,12 @@
 > 위가 새 판. 판 번호는 화면 (`LEENAI.init` version) · 이 파일 · `index.html` 머리 주석 세 곳이 같다.
 > `v3/` 줄 (`## v3/ …`) 은 `v3/index.html` 의 판 (개발판 · 따로 셈). 직원 화면 판은 `## v숫자` 줄.
 
+## v3/ 3.1.0-dev.10 — 2026-12-03
+
+- ③ 契約入力 一括送信 을 COMPASS 가 거절했을 때 (rejected) 문구 겹침 줄임 (R55) — `lib/entry.js` v0.6 `batchParse` 의 rejected `error` = 「COMPASS 一括送信 {code} (Content-ID {cid}): 응답 글」 만 (전: 가운데 「 — 一括なので 何も登録されていません」) · 「何も 登録されていません」 안내는 화면 (`dryFailMsgE`) 한 곳만 · 판정 · 돌려주는 꼴 변경 0
+- 드라이런 카드 아래 고정 줄의 「{{HEADER_ID}} = 1 の 契約 POST の応答 ID (本番で入る) · 」 는 契約 POST 가 있을 때만 (変更 = PATCH 만이면 「自動番号 (…) · remark · remark_no は送りません」 만) · 新規 화면 글 그대로
+- 쓰기 스위치 `A01_COMPASS_WRITE = false` 그대로 · `A01_WRITE_MODE = 'batch'` 그대로 · 직원 화면 (`index.html` v2.0.8) 변경 0 · 메뉴 연결 0
+
 ## v3/ 3.1.0-dev.9 — 2026-12-03
 
 - ③ 契約入力 一括送信 응답을 못 읽었을 때 (unknown) 문구 겹침 줄임 (R54) — `lib/entry.js` v0.5 `batchParse` 의 unknown `error` = 「応答を読めません (이유)」 만 (전: 뒤에 「 — 登録されたか分かりません · 同じ契約番号を COMPASS で読み直して確認してください」) · 「登録された可能性」 · 「重複確認」 안내는 화면 (`dryFailMsgE`) 한 곳만 · 판정 · 돌려주는 꼴 변경 0

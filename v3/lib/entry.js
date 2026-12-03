@@ -1,10 +1,11 @@
 /* ✦ Powered by LEENAI Automation System
- * CONTRACT_TOOL v3 — lib/entry.js v0.5 (A-01 R54 · 2026-12-03) — ③ 契約入力 のデータ部品 (fetch 0)
+ * CONTRACT_TOOL v3 — lib/entry.js v0.6 (A-01 R55 · 2026-12-03) — ③ 契約入力 のデータ部品 (fetch 0)
  * v0.2 (R44): 変更 の明細は 順番ではなく 行ごとの変更元明細 ID (srcId) で合わせる (決定 D-9 ② 同じ行を変更)
  * v0.3 (R45): 登録後の読み直し照合 compareAfter (設計 v0.5 §③ · 表示だけ · 違いがあっても 書き直し · 削除 0)
  * v0.4 (R52): テスト契約番号 LR-TEST-YYMM… を ③ の点検で受ける (決定 D-20 ① · UC-TEST は受けない) ·
  *             一括送信 (Dataverse バッチ) の本文作り batchBody · 応答の読み取り batchParse (決定 D-20 ② (가) · 純粋関数 · まだ どこからも呼ばない)
  * v0.5 (R54): batchParse の unknown 文言を 「応答を読めません (理由)」 だけに短く (画面の unknown 案内と 二重に出ない · 判定 · 戻り値の形は 変更 0)
+ * v0.6 (R55): batchParse の rejected 文言から 「一括なので 何も登録されていません」 を外す (原因 「COMPASS 一括送信 {code} (Content-ID {cid}): 応答」 だけ · 案内は 画面一か所 · 判定 · 戻り値の形は 変更 0)
  *
  *   packerStats(pid, contracts, detailsBy)   過去実績 (最多品目 · 最多 POL · 最多 渡し) — v2.0.8 getPackerStats と同じ数え方
  *   itemStats(stats, code)                   同じ業者 · 同じ品目の直近 (単価 · POL · 渡し · 本数) と単価の推移 3 件
@@ -25,7 +26,7 @@
  *   batchBody(plan, base, batchId, csId)     buildPlan の結果 → 一括送信の本文 {contentType, url, body, parts} (changeset 1 つ · Content-ID 1.. ·
  *                                            新規の明細の契約 bind = 「$ + 契約ヘッダーの Content-ID」 · 許可外 (DELETE · GET · PUT · 他の表) は throw)
  *   batchParse(status, contentType, text, parts)  一括送信の応答 → {state: ok | rejected | unknown, made, ids, statuses, error}
- *                                            ok = 全部 2xx (ids = 行ごとの ID) · rejected = 4xx/5xx が 1 つでも (一括なので 0 行) ·
+ *                                            ok = 全部 2xx (ids = 行ごとの ID) · rejected = 4xx/5xx が 1 つでも (一括なので 0 行 · error = 原因だけ) ·
  *                                            unknown = 読めない (error = 「応答を読めません (理由)」 · 案内は 呼ぶ側の画面)
  *
  * 原則: この中で fetch 0 · 実際の業者値 0 (値は呼ぶ側が渡す) · 自動番号 2 列 (cr49f_purchase_contract_id · cr49f_purchase_detail_id) は送らない (D-9 ③) ·
@@ -34,7 +35,7 @@
 (function (root) {
   'use strict';
 
-  var VERSION = '0.5';
+  var VERSION = '0.6';
   var WRITE_SETS = ['cr49f_purchase_contracts', 'cr49f_purchase_details'];
   var HEADER_REF = '{{HEADER_ID}}';
   var BIND = '@odata.bind';   // Lookup の書き込み = {列}@odata.bind (D365 §12-4)
@@ -424,7 +425,7 @@
     };
     var rej = function (code, cid, msg) {
       return { state: 'rejected', made: 0, ids: [], statuses: statuses,
-        error: 'COMPASS 一括送信 ' + code + (cid ? ' (Content-ID ' + cid + ')' : '') + ' — 一括なので 何も登録されていません' + (msg ? ': ' + msg : '') };
+        error: 'COMPASS 一括送信 ' + code + (cid ? ' (Content-ID ' + cid + ')' : '') + (msg ? ': ' + msg : '') };   // (v0.6) 「何も 登録されていません」 の案内は 画面 (index.html dryFailMsgE) 一か所だけ
     };
     try {
       var ct = String(contentType || ''), bm = ct.match(B_BOUNDARY_RE);
