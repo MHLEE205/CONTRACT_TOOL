@@ -3,6 +3,13 @@
 > 위가 새 판. 판 번호는 화면 (`LEENAI.init` version) · 이 파일 · `index.html` 머리 주석 세 곳이 같다.
 > `v3/` 줄 (`## v3/ …`) 은 `v3/index.html` 의 판 (개발판 · 따로 셈). 직원 화면 판은 `## v숫자` 줄.
 
+## v3/ 3.1.0-dev.11 — 2026-12-03
+
+- ③ 契約入力 버튼 · title · 머리 띠 · 옆 note · 화면 설명 (`desc`) 글자를 쓰기 스위치 `A01_COMPASS_WRITE` 에 따라 (R57) — false = 앞 판과 한 글자도 같음 (「COMPASS 登録 (ドライラン)」 등 · 판 번호만 다름) / true = 「COMPASS に登録 (書き込み ON · TEST 番号のみ)」 · 머리 띠 「書き込み ON — 「COMPASS に登録」 は COMPASS に実際に登録します (TEST 番号 LR-TEST-… の新規のみ)」 · note 「書き込みスイッチ ON (実際に登録 · TEST 番号のみ)」 (`E_WTXT` · 머리 띠는 스크립트가 한 번 바꿈)
+- 새 상수 `A01_WRITE_TEST_ONLY = true` (TEST 번호만 받는 잠금 · 결정 D-9 ⑦ · D-20 ①) — 스위치 true 이고 잠금 true 일 때만 確認 단계 점검에 막힘 줄: 契約番号 = TEST 번호 (`LR-TEST-…`) 아님 = 「書き込み ON の間は TEST 番号 (LR-TEST-…) だけ登録できます: {번호}」 · 変更 (Revise) = 「書き込み ON の間は 変更 (Revise) は登録できません (TEST 番号の新規 1 件だけ)」 · 스위치 false 때는 점검 · 드라이런 결과 변경 0 · 잠금을 끄는 화면 · URL 인자 없음 (상수만)
+- `lib/entry.js` v0.7 — 순수 함수 `writeLock(e, flags)` (fetch 0) · 화면 `entryChecks` 가 `checkEntry` 결과에 붙임
+- 쓰기 스위치 `A01_COMPASS_WRITE = false` 그대로 · `A01_WRITE_MODE = 'batch'` 그대로 · ④ 契約書・送付 (rc.6) 변경 0 · `使い方.html` 판 표기 3 곳만 · 직원 화면 (`index.html` v2.0.8) 변경 0 · 메뉴 연결 0
+
 ## v3/ 3.1.0-dev.10 — 2026-12-03
 
 - ③ 契約入力 一括送信 을 COMPASS 가 거절했을 때 (rejected) 문구 겹침 줄임 (R55) — `lib/entry.js` v0.6 `batchParse` 의 rejected `error` = 「COMPASS 一括送信 {code} (Content-ID {cid}): 응답 글」 만 (전: 가운데 「 — 一括なので 何も登録されていません」) · 「何も 登録されていません」 안내는 화면 (`dryFailMsgE`) 한 곳만 · 판정 · 돌려주는 꼴 변경 0

@@ -1,11 +1,12 @@
 /* ✦ Powered by LEENAI Automation System
- * CONTRACT_TOOL v3 — lib/entry.js v0.6 (A-01 R55 · 2026-12-03) — ③ 契約入力 のデータ部品 (fetch 0)
+ * CONTRACT_TOOL v3 — lib/entry.js v0.7 (A-01 R57 · 2026-12-03) — ③ 契約入力 のデータ部品 (fetch 0)
  * v0.2 (R44): 変更 の明細は 順番ではなく 行ごとの変更元明細 ID (srcId) で合わせる (決定 D-9 ② 同じ行を変更)
  * v0.3 (R45): 登録後の読み直し照合 compareAfter (設計 v0.5 §③ · 表示だけ · 違いがあっても 書き直し · 削除 0)
  * v0.4 (R52): テスト契約番号 LR-TEST-YYMM… を ③ の点検で受ける (決定 D-20 ① · UC-TEST は受けない) ·
  *             一括送信 (Dataverse バッチ) の本文作り batchBody · 応答の読み取り batchParse (決定 D-20 ② (가) · 純粋関数 · まだ どこからも呼ばない)
  * v0.5 (R54): batchParse の unknown 文言を 「応答を読めません (理由)」 だけに短く (画面の unknown 案内と 二重に出ない · 判定 · 戻り値の形は 変更 0)
  * v0.6 (R55): batchParse の rejected 文言から 「一括なので 何も登録されていません」 を外す (原因 「COMPASS 一括送信 {code} (Content-ID {cid}): 応答」 だけ · 案内は 画面一か所 · 判定 · 戻り値の形は 変更 0)
+ * v0.7 (R57): 書き込み ON の間の TEST 番号だけの錠 writeLock (決定 D-9 ⑦ · D-20 ① · スイッチ OFF なら 何も足さない = 点検 · ドライラン 変更 0)
  *
  *   packerStats(pid, contracts, detailsBy)   過去実績 (最多品目 · 最多 POL · 最多 渡し) — v2.0.8 getPackerStats と同じ数え方
  *   itemStats(stats, code)                   同じ業者 · 同じ品目の直近 (単価 · POL · 渡し · 本数) と単価の推移 3 件
@@ -23,6 +24,8 @@
  *   compareAfter(sent, rb)                   送った結果 sent ([{method, path, body, id}]) と 読み直し rb ({header, details}) を比べる
  *                                            → {ok, headerId, diffs:[{where, field, want, got, rowId}], extra:[明細 ID]} (fetch 0 · 表示用)
  *   isTestNo(no)                             テスト契約番号 (LR-TEST-YYMM…) か (決定 D-20 ①)
+ *   writeLock(e, flags)                      flags = {write: A01_COMPASS_WRITE, testOnly: A01_WRITE_TEST_ONLY} · 両方 true の時だけ
+ *                                            TEST 番号でない → WRITE_TEST_ONLY · 変更 (Revise) → WRITE_NO_REVISE (どちらも block) · それ以外 = [] (checkEntry と同じ形)
  *   batchBody(plan, base, batchId, csId)     buildPlan の結果 → 一括送信の本文 {contentType, url, body, parts} (changeset 1 つ · Content-ID 1.. ·
  *                                            新規の明細の契約 bind = 「$ + 契約ヘッダーの Content-ID」 · 許可外 (DELETE · GET · PUT · 他の表) は throw)
  *   batchParse(status, contentType, text, parts)  一括送信の応答 → {state: ok | rejected | unknown, made, ids, statuses, error}
@@ -35,7 +38,7 @@
 (function (root) {
   'use strict';
 
-  var VERSION = '0.6';
+  var VERSION = '0.7';
   var WRITE_SETS = ['cr49f_purchase_contracts', 'cr49f_purchase_details'];
   var HEADER_REF = '{{HEADER_ID}}';
   var BIND = '@odata.bind';   // Lookup の書き込み = {列}@odata.bind (D365 §12-4)
@@ -341,6 +344,18 @@
 
   function isTestNo(no) { return NO_TEST_RE.test(str(no).toUpperCase()); }
 
+  /** 書き込み ON の間の錠 (R57 · 決定 D-9 ⑦ 最初の実際の書き込み = TEST 1 件 · D-20 ① TEST 番号はスイッチ ON の試験の時だけ)
+   *  flags.write === true && flags.testOnly === true の時だけ点検の行を返す (それ以外 = [] · スイッチ OFF の点検 · ドライランは 変わらない)
+   *  ① 契約番号が TEST 番号 (LR-TEST-…) でない → WRITE_TEST_ONLY ② 変更 (Revise) → WRITE_NO_REVISE (TEST 1 件の 2 回目 · 変更は しない) */
+  function writeLock(e, flags) {
+    var f = flags || {};
+    if (f.write !== true || f.testOnly !== true) return [];
+    var out = [], no = str(e && e.no);
+    if (!isTestNo(no)) out.push({ code: 'WRITE_TEST_ONLY', msg: '書き込み ON の間は TEST 番号 (LR-TEST-…) だけ登録できます' + (no ? ': ' + no : ''), block: true });
+    if (!e || e.mode !== 'new') out.push({ code: 'WRITE_NO_REVISE', msg: '書き込み ON の間は 変更 (Revise) は登録できません (TEST 番号の新規 1 件だけ)', block: true });
+    return out;
+  }
+
   // ── 一括送信 (Dataverse バッチ · R52 · 決定 D-20 ② (가)) — changeset 1 つ = 全部入るか 何も入らないか · fetch 0 · まだ どこからも呼ばない ──
   var CRLF = '\r\n';
   var DV_API = '/api/data/v9.2/';
@@ -480,7 +495,7 @@
     tonOf: tonOf, price2: price2, pickFxEntity: pickFxEntity, pickFxFields: pickFxFields, pickRate: pickRate,
     checkEntry: checkEntry, buildPlan: buildPlan, writeAllowed: writeAllowed, resolveRef: resolveRef,
     afterHeaderId: afterHeaderId, compareAfter: compareAfter,
-    isTestNo: isTestNo, batchHeaderCid: batchHeaderCid, batchBody: batchBody, batchParse: batchParse
+    isTestNo: isTestNo, writeLock: writeLock, batchHeaderCid: batchHeaderCid, batchBody: batchBody, batchParse: batchParse
   };
 })(typeof window !== 'undefined' ? window : this);
 /* ✦ Powered by LEENAI Automation System */
